@@ -36,6 +36,22 @@ Use this when requests involve non-trivial changes, risk, or multiple decisions.
    - Validation run
    - Open risks or assumptions
 
+## Repo-Specific Workflow Notes
+
+- Preserve UTF-8 in text-heavy edits; when encoding risk exists, prefer `npm run encoding:check` and use `npm run encoding:normalize` only if a real encoding issue is confirmed.
+- Local app flows:
+  - frontend: `npm run dev`
+  - backend API: `npm run server`
+  - full stack together: `npm run dev:all`
+- Default validation order for substantial changes follows the repo quality gate:
+  - `npm run typecheck`
+  - `npm run lint:ci`
+  - `npm run test:run`
+  - `npm run build`
+- For legal search or live-integration changes, prefer the narrowest extra verification first:
+  - `npm run test:legal-regression`
+  - `npm run test:legal-live-smoke`
+
 ## Activation Phrases
 
 User can trigger this mode with phrases like:
