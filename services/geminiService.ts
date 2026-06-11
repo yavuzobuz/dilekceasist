@@ -1,23 +1,12 @@
-import { type ChatMessage, type GeneratePetitionParams, UploadedFile, WebSearchResult, AnalysisData, UserRole, CaseDetails, ChatContext, LawyerInfo, ContactInfo } from '../types';
-import { supabase } from '../lib/supabase';
+import { type ChatMessage, type GeneratePetitionParams, UploadedFile, WebSearchResult, AnalysisData, UserRole, CaseDetails, ChatContext, LawyerInfo, ContactInfo, TemporaryEncryptedFileRef } from '../types';
 import type { DetailedAnalysis, LegalSearchPacket, PrecedentSearchPlan, WebSearchPlan } from '../types';
+import { buildJsonAuthHeaders } from '../src/utils/authHeaders';
 
 const API_BASE_URL = '/api/gemini';
-const MAX_CHAT_API_BODY_BYTES = 15 * 1024 * 1024;
-const MAX_ANALYZE_API_BODY_BYTES = 40 * 1024 * 1024;
+const MAX_CHAT_API_BODY_BYTES = 30 * 1024 * 1024;
+const MAX_ANALYZE_API_BODY_BYTES = 80 * 1024 * 1024;
 
-async function buildJsonHeaders(): Promise<Record<string, string>> {
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    try {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (session?.access_token) {
-            headers.Authorization = `Bearer ${session.access_token}`;
-        }
-    } catch (error) {
-        console.error('Could not load auth session for API headers:', error);
-    }
-    return headers;
-}
+const buildJsonHeaders = buildJsonAuthHeaders;
 
 // Helper to handle API response errors
 async function handleResponse(response: Response) {
@@ -545,6 +534,8 @@ const LEGAL_SEARCH_PACKET_SOURCES = new Set<NonNullable<LegalSearchPacket['prefe
     'yargitay',
     'danistay',
     'bam',
+    'anayasa',
+    'all',
     'auto',
 ]);
 
@@ -1161,7 +1152,6 @@ const normalizeLegalSearchPacket = (
     ]).slice(0, 8);
     const evidenceConcepts = normalizePacketList(packet.evidenceConcepts, 6);
     const negativeConcepts = normalizePacketList(packet.negativeConcepts, 6);
-    const preferredBirimCodes = normalizePacketCodeList(packet.preferredBirimCodes, 6);
     const searchVariants = normalizeSearchVariants(packet.searchVariants, 4);
     const backfillText = [fallbackText, ...requiredConcepts, ...supportConcepts].filter(Boolean).join(' ');
 
@@ -1176,12 +1166,12 @@ const normalizeLegalSearchPacket = (
         preferredSource: LEGAL_SEARCH_PACKET_SOURCES.has(preferredSourceCandidate || 'auto')
             ? preferredSourceCandidate
             : inferPacketPreferredSource(primaryDomainCandidate),
-        preferredBirimCodes,
+        preferredBirimCodes: [],
         searchSeedText: normalizePacketText(packet.searchSeedText, 260),
         searchVariants,
         fallbackToNext: packet.fallbackToNext !== false,
-        queryMode: queryModeCandidate && ['short_issue', 'long_fact', 'document_style'].includes(queryModeCandidate as string)
-            ? queryModeCandidate as 'short_issue' | 'long_fact' | 'document_style'
+        queryMode: queryModeCandidate && ['short_issue', 'long_fact', 'document_style', 'case_file'].includes(queryModeCandidate as string)
+            ? queryModeCandidate as LegalSearchPacket['queryMode']
             : inferPacketQueryMode(backfillText),
     };
 
@@ -1222,9 +1212,6 @@ const normalizeLegalSearchPacket = (
     }
     if (!normalizedPacket.preferredSource) {
         normalizedPacket.preferredSource = fallbackPacket?.preferredSource || 'auto';
-    }
-    if ((!normalizedPacket.preferredBirimCodes || normalizedPacket.preferredBirimCodes.length === 0) && fallbackPacket?.preferredBirimCodes?.length) {
-        normalizedPacket.preferredBirimCodes = fallbackPacket.preferredBirimCodes;
     }
     if ((!normalizedPacket.searchVariants || normalizedPacket.searchVariants.length === 0) && fallbackPacket?.searchVariants?.length) {
         normalizedPacket.searchVariants = fallbackPacket.searchVariants;
@@ -1300,7 +1287,7 @@ const buildLegalSearchPacketFromInsights = (
         evidenceConcepts: plan?.evidenceConcepts || insights.evidenceSummary,
         negativeConcepts: plan?.negativeConcepts || insights.risksAndWeakPoints,
         preferredSource: plan?.preferredSource,
-        preferredBirimCodes: plan?.preferredBirimCodes,
+        preferredBirimCodes: [],
         searchSeedText: plan?.searchSeedText || [insights.caseType, insights.coreIssue].filter(Boolean).join(' '),
         searchVariants: plan?.searchVariants,
         fallbackToNext: plan?.fallbackToNext,
@@ -1361,7 +1348,7 @@ const buildFallbackDetailedAnalysis = (
             evidenceConcepts: activePacket?.evidenceConcepts,
             negativeConcepts: activePacket?.negativeConcepts,
             preferredSource: activePacket?.preferredSource,
-            preferredBirimCodes: activePacket?.preferredBirimCodes,
+            preferredBirimCodes: [],
             searchSeedText: activePacket?.searchSeedText,
             searchVariants: activePacket?.searchVariants,
             fallbackToNext: activePacket?.fallbackToNext,
@@ -1398,7 +1385,6 @@ const normalizePrecedentSearchPlan = (
     const source = value && typeof value === 'object' ? value as Record<string, unknown> : {};
     const preferredSourceCandidate = normalizePacketText(source.preferredSource, 20) as PrecedentSearchPlan['preferredSource'];
     const queryModeCandidate = normalizePacketText(source.queryMode, 40) as PrecedentSearchPlan['queryMode'];
-    const preferredBirimCodes = normalizePacketCodeList(source.preferredBirimCodes, 6);
     const searchVariants = normalizeSearchVariants(source.searchVariants, 4);
 
     const normalized: PrecedentSearchPlan = {
@@ -1409,12 +1395,12 @@ const normalizePrecedentSearchPlan = (
         preferredSource: LEGAL_SEARCH_PACKET_SOURCES.has(preferredSourceCandidate || 'auto')
             ? preferredSourceCandidate
             : fallbackPacket?.preferredSource,
-        preferredBirimCodes: preferredBirimCodes.length > 0 ? preferredBirimCodes : fallbackPacket?.preferredBirimCodes,
+        preferredBirimCodes: [],
         searchSeedText: normalizePacketText(source.searchSeedText, 260) || fallbackPacket?.searchSeedText,
         searchVariants: searchVariants.length > 0 ? searchVariants : fallbackPacket?.searchVariants,
         fallbackToNext: source.fallbackToNext === false ? false : (fallbackPacket?.fallbackToNext ?? true),
-        queryMode: queryModeCandidate && ['short_issue', 'long_fact', 'document_style'].includes(queryModeCandidate as string)
-            ? queryModeCandidate as 'short_issue' | 'long_fact' | 'document_style'
+        queryMode: queryModeCandidate && ['short_issue', 'long_fact', 'document_style', 'case_file'].includes(queryModeCandidate as string)
+            ? queryModeCandidate as LegalSearchPacket['queryMode']
             : fallbackPacket?.queryMode,
     };
 
@@ -1498,25 +1484,49 @@ const normalizeDetailedAnalysis = (
 export async function analyzeDocuments(
     uploadedFiles: UploadedFile[],
     udfTextContent: string,
-    wordTextContent: string
+    wordTextContent: string,
+    temporaryEncryptedFiles: TemporaryEncryptedFileRef[] = [],
+    userRole?: UserRole
 ): Promise<AnalysisData> {
-    if (uploadedFiles.length === 0 && !udfTextContent && !wordTextContent) {
+    if (uploadedFiles.length === 0 && temporaryEncryptedFiles.length === 0 && !udfTextContent && !wordTextContent) {
         throw new Error("Analiz edilecek hicbir belge veya metin icerigi saglanmadi.");
     }
 
     const payload = {
         uploadedFiles,
+        temporaryEncryptedFiles,
         udfTextContent,
-        wordTextContent
+        wordTextContent,
+        userRole
     };
 
-    const data = await handleResponse(await fetch(`${API_BASE_URL}/analyze`, {
+    const response = await fetch(`${API_BASE_URL}/analyze`, {
         method: 'POST',
         headers: await buildJsonHeaders(),
         body: stringifyPayloadWithLimit(payload, 'Analiz', MAX_ANALYZE_API_BODY_BYTES)
-    }));
+    });
 
-    const rawResponseText = typeof data?.text === 'string' ? data.text : '';
+    if (!response.ok) {
+        // Pre-stream errors (auth, validation) come as standard JSON
+        const fallbackMessage = `API Error (${response.status}): ${response.statusText}`;
+        let rawError = '';
+
+        if (response.status === 413) {
+            throw new Error('Istek boyutu limiti asildi. Daha kucuk dosya/metin ile tekrar deneyin.');
+        }
+
+        try {
+            rawError = await response.text();
+            const parsed = JSON.parse(rawError);
+            throw new Error(parsed?.error || parsed?.details || fallbackMessage);
+        } catch (e) {
+            if (e instanceof Error && e.message !== fallbackMessage) throw e;
+            throw new Error(rawError || fallbackMessage);
+        }
+    }
+
+    // Read streaming NDJSON response (same pattern as streamChatResponse)
+    const rawResponseText = await readAnalyzeStream(response);
     const cleanText = cleanJsonString(rawResponseText);
 
     try {
@@ -1589,6 +1599,110 @@ export async function analyzeDocuments(
             analysisInsights: fallbackInsights,
         };
     }
+}
+
+/**
+ * Reads an NDJSON streaming response from the analyze endpoint.
+ * Collects all text chunks and returns the concatenated result.
+ * Throws on error chunks from the backend.
+ * Falls back to reading raw text if the response is not NDJSON (backward compat).
+ */
+async function readAnalyzeStream(response: Response): Promise<string> {
+    // If no body (edge case), try to read as plain text/JSON
+    if (!response.body) {
+        const text = await response.text();
+        try {
+            const parsed = JSON.parse(text);
+            return typeof parsed?.text === 'string' ? parsed.text : text;
+        } catch {
+            return text;
+        }
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    const textParts: string[] = [];
+    let isNdjson = false;
+
+    try {
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split('\n');
+            buffer = lines.pop() || ''; // Keep incomplete line in buffer
+
+            for (const line of lines) {
+                const trimmed = line.trim();
+                if (!trimmed) continue;
+
+                try {
+                    const chunk = JSON.parse(trimmed);
+
+                    if (chunk.type === 'error') {
+                        throw new Error(chunk.error || 'Analiz sirasinda bir hata olustu.');
+                    }
+
+                    if (chunk.type === 'chunk' && chunk.text) {
+                        isNdjson = true;
+                        textParts.push(chunk.text);
+                    }
+
+                    // { type: 'done' } — stream completed successfully
+                } catch (parseError) {
+                    // If it's a rethrown error from 'error' chunk, propagate it
+                    if (parseError instanceof Error && !parseError.message.includes('JSON')) {
+                        throw parseError;
+                    }
+                    // Otherwise it's a JSON parse error — might be non-NDJSON response
+                    if (!isNdjson) {
+                        // Accumulate as raw text (backward compatibility)
+                        textParts.push(trimmed);
+                    }
+                }
+            }
+        }
+
+        // Process remaining buffer
+        if (buffer.trim()) {
+            try {
+                const chunk = JSON.parse(buffer.trim());
+                if (chunk.type === 'error') {
+                    throw new Error(chunk.error || 'Analiz sirasinda bir hata olustu.');
+                }
+                if (chunk.type === 'chunk' && chunk.text) {
+                    textParts.push(chunk.text);
+                }
+            } catch (parseError) {
+                if (parseError instanceof Error && !parseError.message.includes('JSON')) {
+                    throw parseError;
+                }
+                if (!isNdjson && buffer.trim()) {
+                    textParts.push(buffer.trim());
+                }
+            }
+        }
+    } finally {
+        reader.releaseLock();
+    }
+
+    const combinedText = textParts.join('');
+
+    // If the response was not NDJSON (backward compat), try to extract .text from JSON
+    if (!isNdjson && combinedText) {
+        try {
+            const parsed = JSON.parse(combinedText);
+            if (typeof parsed?.text === 'string') {
+                return parsed.text;
+            }
+        } catch {
+            // Not JSON, return as-is
+        }
+    }
+
+    return combinedText;
 }
 
 export async function generateSearchKeywords(analysisText: string, userRole: UserRole): Promise<string[]> {
