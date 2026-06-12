@@ -34,6 +34,18 @@ const SEARCH_AREAS = [
     { id: 'bam', label: 'BAM / Istinaf' },
 ];
 
+const SEARCH_ROLES = [
+    { value: UserRole.Sanik, label: 'Sanik / Supheli' },
+    { value: UserRole.Musteki, label: 'Musteki / Sikayetci' },
+    { value: UserRole.Magdur, label: 'Magdur' },
+    { value: UserRole.Mudahil, label: 'Katilan / Mudahil' },
+    { value: UserRole.Davaci, label: 'Davaci' },
+    { value: UserRole.Davali, label: 'Davali' },
+    { value: UserRole.Alacakli, label: 'Alacakli' },
+    { value: UserRole.Borclu, label: 'Borclu' },
+    { value: UserRole.Vekil, label: 'Vekil' },
+] as const;
+
 const SYNTHETIC_RESULT_ID_REGEX = /^(search-|legal-|ai-summary|sem-|template-decision-)/i;
 const DOCUMENT_PREVIEW_RESULT_LIMIT = 20;
 const MIN_PREVIEW_FETCH_CHARS = 40;
@@ -357,7 +369,7 @@ const buildAutoLegalSearchText = ({
     const summaryText = String(fallbackSummary || '').trim();
     const keywordText = Array.isArray(fallbackKeywords) ? fallbackKeywords.join(' ').trim() : '';
 
-    return [summaryText, keywordText].filter(Boolean).join(' ').trim();
+    return [rolePrefix, summaryText, keywordText].filter(Boolean).join(' ').trim();
 };
 
 const buildAutoWebSearchKeywords = ({
@@ -581,7 +593,7 @@ const SelectableText = ({
             <div ref={textRef} className={className}>
                 {children}
             </div>
-            {showCopyButton && (
+            {false && showCopyButton && (
                 <button
                     onClick={handleCopySelection}
                     style={{ top: `${buttonPos.top}px`, left: `${buttonPos.left}px` }}
@@ -605,6 +617,7 @@ const SelectableText = ({
 export default function PrecedentSearch() {
     const [searchQuery, setSearchQuery] = useState('');
     const [searchArea, setSearchArea] = useState('auto');
+    const [userRole, setUserRole] = useState<UserRole>(UserRole.Sanik);
     const [isSearching, setIsSearching] = useState(false);
     const [hasResults, setHasResults] = useState(false);
     const [results, setResults] = useState<NormalizedLegalDecision[]>([]);
@@ -713,7 +726,7 @@ export default function PrecedentSearch() {
 
         try {
             // Dual query yaklaşımı: retrieval için kısaltılmış, rerank/routing için ham sorgu
-            const analysis = await analyzeDocuments([], searchQuery.trim(), '');
+            const analysis = await analyzeDocuments([], searchQuery.trim(), '', [], userRole);
             const keywordSeed = [
                 analysis.summary || '',
                 searchQuery.trim(),
@@ -732,7 +745,7 @@ export default function PrecedentSearch() {
                 try {
                     finalKeywords = await generateSearchKeywords(
                         keywordSeed || analysis.summary || '',
-                        UserRole.Vekil
+                        userRole
                     );
                 } catch {
                     finalKeywords = [];
@@ -746,6 +759,7 @@ export default function PrecedentSearch() {
                 packet: analysis.legalSearchPacket,
                 fallbackSummary: analysis.summary || '',
                 fallbackKeywords: finalKeywords,
+                userRole,
             });
             const { keyword, rawQuery, legalSearchPacket } = buildLegalSearchInputs({
                 queryInput: rawSearchQuery || finalKeywords,
@@ -753,6 +767,7 @@ export default function PrecedentSearch() {
                 preserveKeywords: [...packetKeywords, ...finalKeywords],
                 fallbackSummary: analysis.summary || '',
                 fallbackKeywords: finalKeywords,
+                userRole,
             });
             const detailedResult = await searchLegalDecisionsDetailed({
                 keyword,
@@ -761,6 +776,7 @@ export default function PrecedentSearch() {
                 source: 'all',
                 filters: { searchArea },
                 searchMode: 'pro',
+                userRole,
             });
 
             const normalizedResults = detailedResult.normalizedResults || [];
@@ -913,6 +929,20 @@ export default function PrecedentSearch() {
                         >
                             {SEARCH_AREAS.map((option) => (
                                 <option key={option.id} value={option.id}>
+                                    {option.label}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+                    <div className="w-full sm:w-[210px] shrink-0">
+                        <select
+                            value={userRole}
+                            onChange={(e) => setUserRole(e.target.value as UserRole)}
+                            className="w-full rounded-xl border border-white/10 bg-[#111113] px-4 py-4 text-sm text-white outline-none"
+                            title="Taraf secimi"
+                        >
+                            {SEARCH_ROLES.map((option) => (
+                                <option key={option.value} value={option.value}>
                                     {option.label}
                                 </option>
                             ))}
@@ -1204,7 +1234,7 @@ export default function PrecedentSearch() {
                                                             ))}
                                                         </div>
                                                     )}
-                                                    <SelectableText className="prose prose-invert max-w-none text-gray-300 text-[15px] leading-relaxed selection:bg-red-500/30 selection:text-white">
+                                                    <div className="prose prose-invert max-w-none text-gray-300 text-[15px] leading-relaxed selection:bg-red-500/30 selection:text-white">
                                                         <div className="whitespace-pre-wrap font-serif text-justify">
                                                             {(() => {
                                                                 const isExpanded =
@@ -1260,7 +1290,7 @@ export default function PrecedentSearch() {
                                                                 );
                                                             })()}
                                                         </div>
-                                                    </SelectableText>
+                                                    </div>
                                                 </div>
 
                                                 {/* Card Footer Hint */}
@@ -1586,5 +1616,3 @@ export default function PrecedentSearch() {
         </div>
     );
 }
-
-

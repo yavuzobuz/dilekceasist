@@ -142,10 +142,10 @@ describe('document analyzer packet pipeline', () => {
         expect(packet).toMatchObject({
             source: 'yargitay',
             caseType: 'borclar_kira',
-            primaryBirim: '3. Hukuk Dairesi',
+            primaryBirim: '',
             queryMode: 'long_fact',
         });
-        expect(packet?.primaryBirimCodes).toContain('H3');
+        expect(packet?.primaryBirimCodes).toEqual([]);
         expect(packet?.requiredConcepts).toEqual(expect.arrayContaining(['tahliye', 'temerrut']));
         expect(packet?.searchClauses).toEqual(expect.arrayContaining(['kira temerrut tahliye']));
 
@@ -218,10 +218,10 @@ describe('document analyzer packet pipeline', () => {
         expect(packet).toMatchObject({
             source: 'danistay',
             caseType: 'idare_imar',
-            primaryBirim: '6. Daire',
+            primaryBirim: '',
             queryMode: 'long_fact',
         });
-        expect(packet?.primaryBirimCodes).toContain('D6');
+        expect(packet?.primaryBirimCodes).toEqual([]);
 
         const { default: handler } = await import('../backend/legal/search-decisions.js');
         const req = {

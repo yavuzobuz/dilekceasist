@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { HARCLAR_2025, AVUKATLIK_UCRET_2025 } from '../../config/feeTariffs';
+import { buildJsonAuthHeaders } from '../../utils/authHeaders';
 
 export const TariffManagement: React.FC = () => {
     const [harclar, setHarclar] = useState(HARCLAR_2025);
@@ -30,7 +31,7 @@ export const TariffManagement: React.FC = () => {
         try {
             const response = await fetch('/api/gemini/web-search', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: await buildJsonAuthHeaders(),
                 body: JSON.stringify({
                     query: '2025 yargı harç tarifesi resmi gazete güncel'
                 })

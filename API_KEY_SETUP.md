@@ -1,182 +1,103 @@
-# API Key Kurulum Rehberi
+# Vertex AI ve Vercel Kurulum Rehberi
 
-## ⚠️ Sorun: "API key not valid" Hatası
+DilekceAsist artik Google AI Studio `GEMINI_API_KEY` kullanmaz. Gemini cagrilari server tarafinda `@google/genai` ile Vertex AI uzerinden yapilir.
 
-Bu hata, Gemini API key'inin doğru yapılandırılmadığını gösterir.
+Client tarafi hicbir zaman `VITE_GEMINI_*`, `GEMINI_API_KEY` veya servis hesabi credential degeri tasimamali. Browser kodu yalnizca `/api/gemini/*` endpointlerine istek atar.
 
-## ✅ Çözüm Adımları
+## Gerekli Vercel Env Degerleri
 
-### 1. API Key'i Alın
-
-**Google AI Studio'dan yeni bir API key alın:**
-- 🔗 https://aistudio.google.com/app/apikey
-- "Create API Key" butonuna tıklayın
-- Oluşturulan key'i kopyalayın
-
-### 2. `.env` Dosyasını Kontrol Edin
-
-`.env` dosyası **MUTLAKA** şu formatta olmalı:
+Bu degerleri Vercel project settings icinde production, preview ve development ortamlarina ekleyin:
 
 ```bash
-VITE_GEMINI_API_KEY=AIzaSy...your_actual_key_here
+GOOGLE_PROJECT_ID=project-c08e386b-c884-4d10-bc9
+GOOGLE_LOCATION=us-central1
+GOOGLE_CLOUD_PROJECT=project-c08e386b-c884-4d10-bc9
+GOOGLE_CLOUD_LOCATION=us-central1
+GOOGLE_GENAI_USE_VERTEXAI=true
+GEMINI_MODEL_NAME=gemini-2.5-pro
 ```
 
-**ÖNEMLİ:**
-- ✅ `VITE_` prefix'i **ZORUNLU** (Vite için)
-- ✅ Key'den önce/sonra boşluk YOK
-- ✅ Tırnak işareti YOK
-- ✅ Dosya adı tam olarak `.env`
-
-### 3. Sunucuları Yeniden Başlatın
-
-API key değişikliği için **mutlaka** yeniden başlatın:
+Vercel'de Application Default Credentials otomatik bulunmaz. Bu nedenle credential icin asagidaki server-only sensitive env degiskenlerinden yalnizca birini ekleyin:
 
 ```bash
-# Mevcut sunucuları durdurun (Ctrl+C)
-# Sonra tekrar başlatın:
-npm run dev:all
+GOOGLE_APPLICATION_CREDENTIALS_JSON=<full service account JSON>
+# veya
+GOOGLE_APPLICATION_CREDENTIALS_BASE64=<base64 encoded service account JSON>
 ```
 
-### 4. Tarayıcıyı Yenileyin
+Bu projede GCP org policy `constraints/iam.disableServiceAccountKeyCreation` servis hesabi key uretimini engelleyebilir. Bu durumda `gcloud auth application-default login` ile olusan `authorized_user` ADC JSON'u da base64 olarak `GOOGLE_APPLICATION_CREDENTIALS_BASE64` icinde kullanilabilir. Uzun vadede tercih edilen cozum service account key yerine Workload Identity Federation/OIDC ile keyless auth kurmaktir.
 
-- `Ctrl + Shift + R` (Hard refresh)
-- veya Developer Tools → Application → Clear Storage
-
-## 🔍 Test Etme
-
-### Konsol Kontrolü
-
-Tarayıcı konsolunu açın (F12) ve şunu kontrol edin:
-
-```javascript
-console.log(import.meta.env.VITE_GEMINI_API_KEY)
-```
-
-**Beklenen sonuç:** API key görünmeli (gizlenmemiş)
-
-### Hata Mesajları
-
-Eğer konsolda şunu görüyorsanız:
-```
-⚠️ VITE_GEMINI_API_KEY not found in environment variables!
-```
-
-**Çözüm:**
-1. `.env` dosyasının proje kök dizininde olduğundan emin olun
-2. `VITE_` prefix'ini kontrol edin
-3. Sunucuları yeniden başlatın
-
-## 📋 Doğru Dosya Yapısı
-
-```
-hukuk-asistanı_-ai-dilekçe-oluşturucu/
-├── .env                    ← Burası! (VITE_GEMINI_API_KEY=...)
-├── .env.example            ← Şablon
-├── package.json
-├── vite.config.ts          ← API key tanımı
-├── services/
-│   └── geminiService.ts    ← API key kullanımı
-└── ...
-```
-
-## 🛠️ Manuel Test (PowerShell)
-
-```powershell
-# .env dosyasını görüntüle
-Get-Content .env
-
-# Beklenen çıktı:
-# VITE_GEMINI_API_KEY=AIzaSy...
-
-# Eğer farklıysa düzelt:
-"VITE_GEMINI_API_KEY=YOUR_ACTUAL_KEY_HERE" | Out-File -FilePath .env -Encoding UTF8
-```
-
-## 🔐 API Key Doğrulama
-
-API key'in çalıştığını test etmek için:
+Kod ayrica su alternatif credential adlarini da kabul eder:
 
 ```bash
-# PowerShell
-$key = "YOUR_API_KEY"
-Invoke-RestMethod -Uri "https://generativelanguage.googleapis.com/v1beta/models?key=$key" -Method GET
+GOOGLE_SERVICE_ACCOUNT_JSON=
+GOOGLE_SERVICE_ACCOUNT_JSON_BASE64=
 ```
 
-**Başarılı ise:** Model listesi döner  
-**Başarısız ise:** 400 veya 403 hatası (key geçersiz)
+## Model Override Degerleri
 
-## 📝 Vite Environment Variables Kuralları
-
-Vite'da client-side environment variables için:
-
-1. ✅ **Prefix:** `VITE_` ile başlamalı
-2. ✅ **Erişim:** `import.meta.env.VITE_*` ile erişilir
-3. ✅ **Restart:** `.env` değiştiğinde sunucu yeniden başlatılmalı
-4. ✅ **Build Time:** Değerler build anında gömülür
-
-## ❌ Yaygın Hatalar
-
-| Hata | Neden | Çözüm |
-|------|-------|-------|
-| `undefined` | `VITE_` prefix yok | Prefix ekle |
-| `not valid` | Key yanlış/süresi dolmuş | Yeni key al |
-| Değişiklik yansımıyor | Sunucu yeniden başlatılmamış | Restart yap |
-| Dosya bulunamıyor | `.env` yanlış konumda | Kök dizine taşı |
-
-## 🎯 Hızlı Çözüm
+Varsayilan model `GEMINI_MODEL_NAME` ile belirlenir. Gerekirse bu server-only override degerleri eklenebilir:
 
 ```bash
-# 1. Yeni API key al
-# 2. .env dosyasını oluştur/güncelle
-echo "VITE_GEMINI_API_KEY=YOUR_NEW_KEY" > .env
-
-# 3. Sunucuları yeniden başlat
-npm run dev:all
-
-# 4. Tarayıcıyı yenile (Ctrl+Shift+R)
+GEMINI_PETITION_MODEL_NAME=gemini-2.5-pro
+GEMINI_STABLE_FALLBACK_MODEL_NAME=gemini-2.5-pro
+GEMINI_LEGAL_SUMMARIZER_MODEL_NAME=gemini-2.5-pro
+GEMINI_FLASH_PREVIEW_MODEL_NAME=gemini-2.5-pro
+GEMINI_DOCUMENT_ANALYZER_MODEL_NAME=gemini-2.5-pro
+GEMINI_LEGAL_SEARCH_MODEL_NAME=gemini-2.5-pro
+GEMINI_LEGAL_QUERY_EXPANSION_MODEL_NAME=gemini-2.5-pro
+GEMINI_EMBEDDING_MODEL_NAME=text-embedding-004
+GEMINI_DOMAIN_SIGNAL_PRODUCER_MODEL_NAME=gemini-2.5-pro
+GEMINI_DOMAIN_SIGNAL_CRITIC_MODEL_NAME=gemini-2.5-pro
+GEMINI_DOMAIN_SIGNAL_ARBITER_MODEL_NAME=gemini-2.5-pro
 ```
 
-## 📞 Hala Çalışmıyor mu?
+Bu degiskenlerin hicbirini `VITE_` prefix'i ile eklemeyin. `VITE_*` degerleri Vite tarafindan browser bundle'a gomulur.
 
-1. **API Key'i Kontrol Et:**
-   - https://aistudio.google.com/app/apikey
-   - Key'in aktif olduğundan emin olun
-   - Gerekirse yeni key oluşturun
+## Yerel Gelistirme
 
-2. **Dosya İzinlerini Kontrol Et:**
-   ```bash
-   # Windows
-   icacls .env
-   ```
+Yerelde ADC kullanmak icin Google Cloud CLI ile oturum acin:
 
-3. **Node Modules'u Temizle:**
-   ```bash
-   rm -r node_modules
-   npm install
-   ```
+```bash
+gcloud auth application-default login
+```
 
-4. **Vite Cache'i Temizle:**
-   ```bash
-   rm -r node_modules/.vite
-   npm run dev:all
-   ```
+Ardindan `.env.local` icinde en az su degerler bulunmali:
 
-## ✅ Başarılı Kurulum Kontrolü
+```bash
+GOOGLE_PROJECT_ID=project-c08e386b-c884-4d10-bc9
+GOOGLE_LOCATION=us-central1
+GOOGLE_GENAI_USE_VERTEXAI=true
+GEMINI_MODEL_NAME=gemini-2.5-pro
+```
 
-Şunları görmelisiniz:
+Yerelde ADC kullanmiyorsaniz `.env.local` icine `GOOGLE_APPLICATION_CREDENTIALS_JSON` veya `GOOGLE_APPLICATION_CREDENTIALS_BASE64` ekleyebilirsiniz. Bu dosya git'e commit edilmemelidir.
 
-1. **Konsol (F12):**
-   - ✅ API key warning YOK
-   - ✅ `VITE_GEMINI_API_KEY` tanımlı
+## Vercel CLI Ile Ekleme
 
-2. **Network Tab:**
-   - ✅ `generativelanguage.googleapis.com` istekleri 200 OK
+Bu Vercel CLI surumu `env add` icin tek ortam kabul eder. Non-secret degerleri her ortam icin ayri ekleyin:
 
-3. **Uygulama:**
-   - ✅ Belge analizi çalışıyor
-   - ✅ "API key not valid" hatası YOK
+```bash
+echo project-c08e386b-c884-4d10-bc9 | vercel env add GOOGLE_PROJECT_ID production
+echo project-c08e386b-c884-4d10-bc9 | vercel env add GOOGLE_PROJECT_ID preview
+echo project-c08e386b-c884-4d10-bc9 | vercel env add GOOGLE_PROJECT_ID development
 
----
+echo us-central1 | vercel env add GOOGLE_LOCATION production
+echo us-central1 | vercel env add GOOGLE_LOCATION preview
+echo us-central1 | vercel env add GOOGLE_LOCATION development
+```
 
-**Son Güncelleme:** 2025-10-13  
-**İletişim:** Sorun devam ederse yeni API key alın ve `.env` dosyasını yeniden oluşturun.
+Kalan model/env degerleri ve sensitive credential icin Vercel Dashboard kullanmak daha guvenlidir:
+
+```text
+Project Settings -> Environment Variables -> Add New
+Name: GOOGLE_APPLICATION_CREDENTIALS_BASE64
+Environment: Production, Preview, Development
+Type: Sensitive
+```
+
+## Kontrol
+
+1. Vercel env listesinde `GOOGLE_PROJECT_ID`, `GOOGLE_LOCATION`, `GOOGLE_GENAI_USE_VERTEXAI` ve credential degiskenlerinden biri bulunmali.
+2. Deploy sonrasi `/api/gemini/rewrite` gibi Gemini endpointleri server tarafinda Vertex client olusturabilmeli.
+3. Repo veya Vercel client env listesinde `VITE_GEMINI_*` veya `GEMINI_API_KEY` bulunmamali.

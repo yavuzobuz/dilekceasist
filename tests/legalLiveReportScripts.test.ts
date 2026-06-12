@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { __testables as matrixTestables } from '../scripts/legal-live-matrix.mjs';
 import { __testables as smokeTestables } from '../scripts/legal-live-domain-400-safe.mjs';
+import { __testables as dashboardTestables } from '../scripts/legal-benchmark-dashboard.mjs';
 
 describe('legal live report scripts', () => {
     it('marks the matrix markdown report as the main health report', () => {
@@ -68,5 +69,27 @@ describe('legal live report scripts', () => {
         expect(matrixTestables.isRetryableMatrixErrorMessage('timeout')).toBe(true);
         expect(matrixTestables.isRetryableMatrixErrorMessage('EPIPE: broken pipe')).toBe(true);
         expect(matrixTestables.isRetryableMatrixErrorMessage('unexpected schema error')).toBe(false);
+    });
+
+    it('uses top15 content rerank defaults for the live golden benchmark', () => {
+        expect(dashboardTestables.DEFAULT_LIVE_ENV.LEGAL_CONTENT_RERANK_CANDIDATES).toBe('15');
+        expect(Number(dashboardTestables.DEFAULT_LIVE_ENV.LEGAL_UNIFIED_RETRIEVAL_QUERY_LIMIT)).toBeGreaterThanOrEqual(10);
+    });
+
+    it('uses slower Bedesten defaults for long-text benchmark watching', () => {
+        const env = dashboardTestables.resolveLiveEnv({
+            LEGAL_GOLDEN_EVAL_DATASET: 'scripts/legal-longtext-set.json',
+        }) as Record<string, string>;
+
+        expect(env.LEGAL_SIMPLE_CONTENT_DOC_CONCURRENCY).toBe('1');
+        expect(Number(env.LEGAL_BEDESTEN_REQUEST_THROTTLE_MS)).toBeGreaterThan(
+            Number(dashboardTestables.DEFAULT_LIVE_ENV.LEGAL_BEDESTEN_REQUEST_THROTTLE_MS),
+        );
+        expect(Number(env.LEGAL_CONTENT_RERANK_CANDIDATES)).toBeLessThan(
+            Number(dashboardTestables.DEFAULT_LIVE_ENV.LEGAL_CONTENT_RERANK_CANDIDATES),
+        );
+        expect(Number(env.LEGAL_GOLDEN_EVAL_CASE_COOLDOWN_MS)).toBeGreaterThan(
+            Number(dashboardTestables.DEFAULT_LIVE_ENV.LEGAL_GOLDEN_EVAL_CASE_COOLDOWN_MS),
+        );
     });
 });

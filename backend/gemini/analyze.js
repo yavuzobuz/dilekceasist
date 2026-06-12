@@ -9,12 +9,19 @@ import { getAuthenticatedUserFromRequest } from '../../lib/api/generationQuota.j
 
 const MODEL_NAME = GEMINI_ANALYZE_MODEL_NAME;
 const DEFAULT_ANALYZE_GLOBAL_TIMEOUT_MS = 55_000;
+const ANALYZE_STREAM_HEARTBEAT_MS = 15_000;
 const ANALYZE_TIMEOUT_MESSAGE = 'Belge analizi zaman asimina ugradi. Lutfen daha kisa bir belgeyle tekrar deneyin.';
+
+const resolveRuntimeTimeoutCeilingMs = () => {
+    if (process.env.VERCEL || process.env.NOW_REGION) return 59_000;
+    return 600_000;
+};
 
 export const resolveAnalyzeGlobalTimeoutMs = () => {
     const configured = Number(process.env.ANALYZE_GLOBAL_TIMEOUT_MS || 0);
+    const maxTimeoutMs = resolveRuntimeTimeoutCeilingMs();
     if (Number.isFinite(configured) && configured > 0) {
-        return Math.max(5_000, Math.min(59_000, configured));
+        return Math.max(5_000, Math.min(maxTimeoutMs, configured));
     }
     return DEFAULT_ANALYZE_GLOBAL_TIMEOUT_MS;
 };
@@ -271,6 +278,7 @@ export default async function handler(req, res) {
 
         const timeoutMs = resolveAnalyzeGlobalTimeoutMs();
         let timeoutTimer;
+        let heartbeatTimer;
         let streamAborted = false;
 
         const abortStream = (errorPayload) => {
@@ -282,17 +290,32 @@ export default async function handler(req, res) {
             res.end();
         };
 
-        timeoutTimer = setTimeout(() => {
-            console.warn('Analyze Timeout (streaming):', `${timeoutMs}ms`);
-            abortStream({
-                type: 'error',
-                error: ANALYZE_TIMEOUT_MESSAGE,
-                code: 'ANALYZE_TIMEOUT',
-            });
-        }, timeoutMs);
+        const writeHeartbeat = () => {
+            if (streamAborted || res.writableEnded) return;
+            try {
+                res.write(JSON.stringify({ type: 'heartbeat' }) + '\n');
+            } catch { /* ignore write errors on aborted response */ }
+        };
+
+        heartbeatTimer = setInterval(writeHeartbeat, ANALYZE_STREAM_HEARTBEAT_MS);
+
+        const timeoutPromise = new Promise((_, reject) => {
+            timeoutTimer = setTimeout(() => {
+                console.warn('Analyze Timeout (streaming):', `${timeoutMs}ms`);
+                abortStream({
+                    type: 'error',
+                    error: ANALYZE_TIMEOUT_MESSAGE,
+                    code: 'ANALYZE_TIMEOUT',
+                });
+                reject(createAnalyzeTimeoutError(timeoutMs));
+            }, timeoutMs);
+        });
 
         try {
-            const responseStream = await streamAnalysisWithFallback(ai, parts);
+            const responseStream = await Promise.race([
+                streamAnalysisWithFallback(ai, parts),
+                timeoutPromise,
+            ]);
 
             for await (const chunk of responseStream) {
                 if (streamAborted) break;
@@ -312,6 +335,9 @@ export default async function handler(req, res) {
                 res.end();
             }
         } catch (streamError) {
+            if (isAnalyzeTimeoutError(streamError)) {
+                return res;
+            }
             if (!streamAborted) {
                 console.error('Analyze Stream Error:', streamError);
                 abortStream({
@@ -322,6 +348,7 @@ export default async function handler(req, res) {
             }
         } finally {
             clearTimeout(timeoutTimer);
+            clearInterval(heartbeatTimer);
         }
     } catch (error) {
         // Pre-stream errors (auth, validation, client init) — headers not sent yet
@@ -380,4 +407,3 @@ async function streamAnalysisWithFallback(ai, parts) {
 
     throw lastError || new Error('analysis_generation_failed');
 }
-

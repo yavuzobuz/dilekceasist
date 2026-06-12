@@ -9,14 +9,7 @@ import {
     type NormalizedLegalDecision,
     type PlanDiagnostics,
 } from '../utils/legalSearch';
-
-const SOURCES = [
-    { id: 'all', label: 'Tum Kaynaklar' },
-    { id: 'yargitay', label: 'Yargitay' },
-    { id: 'danistay', label: 'Danistay' },
-    { id: 'uyap', label: 'UYAP Emsal' },
-    { id: 'anayasa', label: 'Anayasa Mahkemesi' },
-] as const;
+import { UserRole } from '../../types';
 
 const LIVE_TEST_CASES = [
     {
@@ -59,6 +52,18 @@ const LIVE_TEST_CASES = [
             'Borca itiraz üzerine açılan itirazın iptali davasında icra takibi, fatura, cari hesap alacağı ve inkar tazminatı talebi.',
         note: 'Icra ve alacak eksenli hukuk kararlarini kontrol eder.',
     },
+] as const;
+
+const LIVE_TEST_ROLES = [
+    { value: UserRole.Sanik, label: 'Sanik / Supheli' },
+    { value: UserRole.Musteki, label: 'Musteki / Sikayetci' },
+    { value: UserRole.Magdur, label: 'Magdur' },
+    { value: UserRole.Mudahil, label: 'Katilan / Mudahil' },
+    { value: UserRole.Davaci, label: 'Davaci' },
+    { value: UserRole.Davali, label: 'Davali' },
+    { value: UserRole.Alacakli, label: 'Alacakli' },
+    { value: UserRole.Borclu, label: 'Borclu' },
+    { value: UserRole.Vekil, label: 'Vekil' },
 ] as const;
 
 const prettyJson = (value: unknown) => JSON.stringify(value, null, 2);
@@ -113,6 +118,7 @@ interface LiveCaseResult {
     id: string;
     label: string;
     source: string;
+    userRole: UserRole;
     query: string;
     note: string;
     status: 'success' | 'error';
@@ -130,7 +136,7 @@ const statusTone = {
     error: 'border-red-500/30 bg-red-500/10 text-red-100',
 };
 
-const runLiveCase = async (testCase: LiveCase): Promise<LiveCaseResult> => {
+const runLiveCase = async (testCase: LiveCase, userRole: UserRole): Promise<LiveCaseResult> => {
     const startedAt = performance.now();
 
     try {
@@ -138,6 +144,7 @@ const runLiveCase = async (testCase: LiveCase): Promise<LiveCaseResult> => {
             source: testCase.source,
             keyword: compactLegalSearchQuery(testCase.query),
             rawQuery: testCase.query,
+            userRole,
         });
 
         const first = debug.normalizedResults[0] || null;
@@ -167,6 +174,7 @@ const runLiveCase = async (testCase: LiveCase): Promise<LiveCaseResult> => {
             id: testCase.id,
             label: testCase.label,
             source: testCase.source,
+            userRole,
             query: testCase.query,
             note: testCase.note,
             status: debug.normalizedResults.length > 0 ? 'success' : 'error',
@@ -183,6 +191,7 @@ const runLiveCase = async (testCase: LiveCase): Promise<LiveCaseResult> => {
             id: testCase.id,
             label: testCase.label,
             source: testCase.source,
+            userRole,
             query: testCase.query,
             note: testCase.note,
             status: 'error',
@@ -198,8 +207,9 @@ const runLiveCase = async (testCase: LiveCase): Promise<LiveCaseResult> => {
 };
 
 export default function LegalSearchLiveTest() {
-    const [source, setSource] = useState<string>('all');
-    const [query, setQuery] = useState<string>(LIVE_TEST_CASES[0].query);
+    const source = 'all';
+    const [query, setQuery] = useState<string>('');
+    const [userRole, setUserRole] = useState<UserRole>(UserRole.Sanik);
     const [searchDebug, setSearchDebug] = useState<LegalSearchDebugResult | null>(null);
     const [documentDebug, setDocumentDebug] = useState<LegalDocumentDebugResult | null>(null);
     const [selectedResult, setSelectedResult] = useState<NormalizedLegalDecision | null>(null);
@@ -286,7 +296,6 @@ export default function LegalSearchLiveTest() {
     const suiteErrorCount = suiteResults.filter((item) => item.status === 'error').length;
 
     const applyTestCase = (testCase: LiveCase) => {
-        setSource(testCase.source);
         setQuery(testCase.query);
         setError(null);
         setDocumentError(null);
@@ -340,6 +349,7 @@ export default function LegalSearchLiveTest() {
                 source,
                 keyword: compactedKeyword,
                 rawQuery: query,
+                userRole,
             });
             setSearchDebug(debug);
 
@@ -360,7 +370,7 @@ export default function LegalSearchLiveTest() {
 
         const nextResults: LiveCaseResult[] = [];
         for (const testCase of LIVE_TEST_CASES) {
-            const result = await runLiveCase(testCase);
+            const result = await runLiveCase(testCase, userRole);
             nextResults.push(result);
             setSuiteResults([...nextResults]);
         }
@@ -375,11 +385,11 @@ export default function LegalSearchLiveTest() {
             <main className="mx-auto flex w-full max-w-[1320px] flex-col gap-7 px-4 py-8 sm:px-6 lg:px-8">
                 <section className="rounded-[28px] border border-red-600/30 bg-[#09090d] p-6 shadow-[0_0_80px_rgba(185,28,28,0.08)] sm:p-8">
                     <p className="text-xs uppercase tracking-[0.3em] text-red-400">Canli teshis ekrani</p>
-                    <h1 className="mt-3 text-4xl font-semibold tracking-tight text-white">Canli Yargi MCP Test Paneli</h1>
+                    <h1 className="mt-3 text-4xl font-semibold tracking-tight text-white">Canli Uzun Metin Test Paneli</h1>
                     <p className="mt-4 max-w-3xl text-sm leading-7 text-gray-300">
-                        Bu ekran artik ayri frontend tahmini gostermiyor. Backendin gercek AI plani,
-                        kullandigi kaynaklar, calistirdigi arama cumleleri ve finale hangi kararin neden
-                        kaldigi burada gorunuyor.
+                        Metni buraya yapistirip gercek aramayi kosabilirsin. Tekli testte kaynak sabit
+                        olarak tum kaynaklardir; gizli domain, beklenen daire veya elle yazilmis arama
+                        paketi gonderilmez.
                     </p>
                     <p className="mt-4 text-xs text-gray-500">Sayfa yolu: /emsal-karar-test</p>
                 </section>
@@ -395,6 +405,7 @@ export default function LegalSearchLiveTest() {
                             >
                                 {isRunningSuite ? 'Canli testler calisiyor...' : 'Tum Canli Testleri Calistir'}
                             </button>
+                            <Pill value={`Taraf: ${userRole}`} tone="warn" />
                             <Pill value="Remote Yargi MCP + Gemini hibrit siralama" tone="good" />
                         </div>
 
@@ -453,6 +464,7 @@ export default function LegalSearchLiveTest() {
                                             <StatCard label="Ilk Asama" value={item.firstStage} />
                                             <StatCard label="Belge" value={item.documentLength ?? '-'} />
                                         </div>
+                                        <p className="mt-3 text-xs leading-6 opacity-75">Taraf: {item.userRole}</p>
                                         <p className="mt-4 text-sm leading-6 opacity-90">{item.firstTitle}</p>
                                         <p className="mt-3 text-xs leading-6 opacity-75">{item.note}</p>
                                         {item.error ? <p className="mt-3 text-xs text-red-200">{item.error}</p> : null}
@@ -464,49 +476,73 @@ export default function LegalSearchLiveTest() {
                 </div>
 
                 <div className="grid gap-6 xl:grid-cols-[1.05fr_1fr]">
-                    <Panel title="Tekli Canli Test">
+                    <Panel title="Uzun Metin Yapistir">
                         <form className="space-y-4" onSubmit={handleSearch}>
-                            <div className="grid gap-4 md:grid-cols-[220px_1fr]">
-                                <label className="space-y-2 text-sm text-gray-300">
-                                    <span>Kaynak</span>
-                                    <select
-                                        value={source}
-                                        onChange={(event) => setSource(event.target.value)}
-                                        className="w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-sm text-white outline-none transition focus:border-red-500/40"
-                                    >
-                                        {SOURCES.map((item) => (
-                                            <option key={item.id} value={item.id}>
-                                                {item.label}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </label>
+                            <label className="space-y-2 text-sm text-gray-300">
+                                <span>Taraf secimi</span>
+                                <select
+                                    value={userRole}
+                                    onChange={(event) => setUserRole(event.target.value as UserRole)}
+                                    className="w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-sm text-white outline-none transition focus:border-red-500/40"
+                                >
+                                    {LIVE_TEST_ROLES.map((role) => (
+                                        <option key={role.value} value={role.value}>
+                                            {role.label}
+                                        </option>
+                                    ))}
+                                </select>
+                            </label>
+                            <label className="space-y-2 text-sm text-gray-300">
+                                <span>Metin</span>
+                                <textarea
+                                    value={query}
+                                    onChange={(event) => setQuery(event.target.value)}
+                                    rows={14}
+                                    placeholder="2500-3000 karakterlik olay metnini buraya yapistir. Sistem sadece bu metinden otomatik kisa sorgu ve anlam sorgusu uretecek."
+                                    className="w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-sm leading-7 text-white outline-none transition focus:border-red-500/40"
+                                />
+                            </label>
 
-                                <label className="space-y-2 text-sm text-gray-300">
-                                    <span>Ham sorgu</span>
-                                    <textarea
-                                        value={query}
-                                        onChange={(event) => setQuery(event.target.value)}
-                                        rows={7}
-                                        className="w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-sm leading-7 text-white outline-none transition focus:border-red-500/40"
-                                    />
-                                </label>
+                            <div className="grid gap-3 sm:grid-cols-3">
+                                <StatCard label="Metin" value={`${query.trim().length} karakter`} />
+                                <StatCard
+                                    label="Kelime"
+                                    value={query.trim() ? query.trim().split(/\s+/).length : 0}
+                                />
+                                <StatCard label="Kaynak" value="tum kaynaklar" tone="text-emerald-300" />
                             </div>
 
                             <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-                                <div className="text-xs uppercase tracking-[0.18em] text-gray-500">Kisa sorgu</div>
+                                <div className="text-xs uppercase tracking-[0.18em] text-gray-500">Otomatik kisa sorgu</div>
                                 <p className="mt-3 text-sm leading-7 text-gray-200">{compactedKeyword || '-'}</p>
                             </div>
 
                             <div className="flex flex-wrap items-center gap-3">
                                 <button
                                     type="submit"
-                                    disabled={isSearching}
+                                    disabled={isSearching || !query.trim()}
                                     className="rounded-xl bg-red-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:bg-red-900/40"
                                 >
-                                    {isSearching ? 'Araniyor...' : 'Tekli Canli Testi Baslat'}
+                                    {isSearching ? 'Araniyor...' : 'Canli Aramayi Baslat'}
                                 </button>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setQuery('');
+                                        setSearchDebug(null);
+                                        setDocumentDebug(null);
+                                        setSelectedResult(null);
+                                        setError(null);
+                                        setDocumentError(null);
+                                    }}
+                                    disabled={isSearching || (!query && !searchDebug)}
+                                    className="rounded-xl border border-white/10 bg-black/20 px-5 py-3 text-sm font-semibold text-gray-200 transition hover:border-red-500/40 hover:bg-red-500/5 disabled:cursor-not-allowed disabled:text-gray-600"
+                                >
+                                    Temizle
+                                </button>
+                                <Pill value="Manuel paket yok" tone="good" />
                                 <Pill value={`Aktif kaynak: ${source}`} />
+                                <Pill value={`Taraf: ${userRole}`} tone="warn" />
                             </div>
                         </form>
 
@@ -521,6 +557,21 @@ export default function LegalSearchLiveTest() {
                         <div className="grid gap-3 sm:grid-cols-2">
                             <StatCard label="Ham Sorgu" value={`${query.trim().length} karakter`} />
                             <StatCard label="Normal Kisa Sorgu" value={compactedKeyword || '-'} />
+                            <StatCard
+                                label="Request kaynak"
+                                value={searchDebug?.request?.source || source}
+                                tone="text-emerald-300"
+                            />
+                            <StatCard
+                                label="Request taraf"
+                                value={searchDebug?.request?.userRole || userRole}
+                                tone="text-amber-300"
+                            />
+                            <StatCard
+                                label="Manuel arama paketi"
+                                value={searchDebug ? (searchDebug.request?.legalSearchPacket ? 'var' : 'yok') : '-'}
+                                tone={searchDebug && !searchDebug.request?.legalSearchPacket ? 'text-emerald-300' : 'text-white'}
+                            />
                         </div>
 
                         <div className="mt-4 space-y-4">
@@ -823,11 +874,15 @@ export default function LegalSearchLiveTest() {
                                                     <div className="mt-2 flex flex-wrap gap-2">
                                                         <Pill value={result.source || '-'} />
                                                         <Pill value={result.retrievalStage || result.matchStage || '-'} tone="good" />
+                                                        <Pill value={`alaka ${formatScore((result as any).relevanceScore)}`} tone="good" />
+                                                        <Pill value={`icerik ${formatScore((result as any).contentFitScore)}`} />
+                                                        <Pill value={`olay ${formatScore((result as any).factPatternFitScore)}`} tone={(result as any).proceduralShellBias ? 'warn' : 'default'} />
                                                         <Pill value={`semantic ${formatScore(result.semanticScore)}`} />
                                                         <Pill value={`combo ${formatScore(result.combinedScore)}`} />
                                                         <Pill value={`ozet ${result.summaryKeywordHits ?? 0}`} />
                                                         <Pill value={`tam metin ${result.fullTextKeywordHits ?? 0}`} />
                                                         <Pill value={`alan ${formatScore((result as any).domainConfidence)}`} />
+                                                        {(result as any).proceduralShellBias ? <Pill value="usul agirligi" tone="warn" /> : null}
                                                     </div>
                                                 </div>
                                                 <div className="rounded-xl border border-white/10 px-3 py-2 text-xs text-gray-300">
@@ -957,10 +1012,6 @@ export default function LegalSearchLiveTest() {
         </div>
     );
 }
-
-
-
-
 
 
 

@@ -43,6 +43,7 @@ describe('agentic domain signals', () => {
         expect(normalizeConcepts(result.requiredConcepts)).toEqual(expect.arrayContaining(['tck 188', 'uyusturucu madde ticareti']));
         expect(normalizeConcepts(result.mustConcepts)).toEqual(expect.arrayContaining(['tck 188', 'uyusturucu madde ticareti']));
         expect(normalizeConcepts(result.contrastConcepts)).toEqual(expect.arrayContaining(['tck 191', 'kullanmak icin bulundurma']));
+        expect(normalizeConcepts(result.searchClauses).join(' ')).not.toMatch(/tck 191|kullanmak icin bulundurma|kisisel kullanim/);
         expect(String(result.embeddingQuery || '').toLocaleLowerCase('tr-TR')).toContain('tck 188');
         expect(String(result.embeddingQuery || '').toLocaleLowerCase('tr-TR')).toContain('ticaret kasti');
     });

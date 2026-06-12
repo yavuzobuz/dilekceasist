@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import JSZip from 'jszip';
 import UTIF from 'utif2';
 import mammoth from 'mammoth';
-import { PetitionType, ChatMessage, UploadedFile, WebSearchResult, AnalysisData, UserRole, CaseDetails, LegalSearchResult } from '../../types';
+import { PetitionType, ChatMessage, WebSearchResult, AnalysisData, UserRole, CaseDetails, LegalSearchResult } from '../../types';
 import { analyzeDocuments, generateSearchKeywords, performWebSearch, generatePetition, streamChatResponse, rewriteText, reviewPetition } from '../../services/geminiService';
 import { Header } from '../../components/Header';
 import { InputPanel } from '../../components/InputPanel';
@@ -18,9 +18,9 @@ import { SparklesIcon } from '../../components/Icon';
 import { Petition, supabase } from '../../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'react-hot-toast';
-import { buildLegalResearchBatchMessage, detectLegalSearchIntent } from '../../lib/legal/chatLegalIntent';
+import { buildLegalResearchBatchMessage, detectLegalSearchIntent, detectWebSearchIntent } from '../../lib/legal/chatLegalIntent';
 import { useLegalSearch } from '../hooks/useLegalSearch';
-import { buildLegalKeywordQuery, compactLegalSearchQuery, getLegalDocument, searchLegalDecisionsDetailed } from '../utils/legalSearch';
+import { buildLegalKeywordQuery, buildRoleAwareLegalSearchText, compactLegalSearchQuery, getLegalDocument, searchLegalDecisionsDetailed } from '../utils/legalSearch';
 import { resolveLegalSourceForQuery } from '../utils/legalSource';
 import { buildGeneratePetitionParams, buildLegalSearchResultSummary } from '../utils/petitionGeneration';
 import {
@@ -30,6 +30,10 @@ import {
   writeTransientStorageItem,
 } from '../utils/transientStorage';
 import { mergeAnalysisData, prepareChatAttachmentsForAnalysis } from '../utils/chatAttachmentProcessing';
+import {
+  addBinaryFileForAnalysis,
+  createBinaryAnalysisAccumulator,
+} from '../utils/tempEncryptedUploads';
 import {
   buildMissingInfoQuestions,
   getMissingInfoAnswerCounts,
@@ -287,7 +291,9 @@ export const AppMain: React.FC = () => {
     setHasScannedMissingInfo(false);
 
     try {
-      const allUploadedFiles: UploadedFile[] = [];
+      const binaryAccumulator = createBinaryAnalysisAccumulator();
+      const allUploadedFiles = binaryAccumulator.uploadedFiles;
+      const temporaryEncryptedFiles = binaryAccumulator.temporaryEncryptedFiles;
       let udfContent = '';
       let wordContent = '';
       let plainTextContent = docContent.trim()
@@ -298,10 +304,10 @@ export const AppMain: React.FC = () => {
       for (const file of files) {
         const extension = file.name.split('.').pop()?.toLowerCase();
         if (extension === 'pdf') {
-          allUploadedFiles.push({
+          await addBinaryFileForAnalysis(binaryAccumulator, {
+            blob: file,
             name: file.name,
             mimeType: 'application/pdf',
-            data: await fileToBase64(file),
           });
         } else if (extension === 'tif' || extension === 'tiff') {
           try {
@@ -324,23 +330,27 @@ export const AppMain: React.FC = () => {
             imageData.data.set(rgba);
             ctx.putImageData(imageData, 0, 0);
 
-            const dataUrl = canvas.toDataURL('image/png');
-            const base64Data = dataUrl.split(',')[1];
+            const pngBlob = await new Promise<Blob | null>((resolve) => {
+              canvas.toBlob(resolve, 'image/png');
+            });
+            if (!pngBlob) {
+              throw new Error('PNG donusturme basarisiz');
+            }
 
-            allUploadedFiles.push({
+            await addBinaryFileForAnalysis(binaryAccumulator, {
+              blob: pngBlob,
               name: file.name,
               mimeType: 'image/png',
-              data: base64Data,
             });
           } catch (tiffError) {
             console.error(`Error processing TIFF file ${file.name}:`, tiffError);
             setError(`TIFF dosyasi islenirken hata: ${file.name}`);
           }
         } else if (file.type.startsWith('image/')) {
-          allUploadedFiles.push({
+          await addBinaryFileForAnalysis(binaryAccumulator, {
+            blob: file,
             name: file.name,
             mimeType: file.type,
-            data: await fileToBase64(file),
           });
         } else if (extension === 'udf') {
           try {
@@ -389,7 +399,7 @@ export const AppMain: React.FC = () => {
       }
 
       const combinedWordText = [wordContent.trim(), plainTextContent.trim()].filter(Boolean).join('\n\n');
-      const result = await analyzeDocuments(allUploadedFiles, udfContent.trim(), combinedWordText);
+      const result = await analyzeDocuments(allUploadedFiles, udfContent.trim(), combinedWordText, temporaryEncryptedFiles, userRole);
       setAnalysisData(result);
       if (result.caseDetails) {
         setCaseDetails(prevDetails => ({ ...prevDetails, ...result.caseDetails }));
@@ -402,7 +412,7 @@ export const AppMain: React.FC = () => {
     } finally {
       setIsAnalyzing(false);
     }
-  }, [files, docContent, addToast]);
+  }, [files, docContent, addToast, userRole]);
 
   const handleRunMissingInfoScan = useCallback(() => {
     const nextQuestions = buildMissingInfoQuestions({
@@ -487,10 +497,15 @@ export const AppMain: React.FC = () => {
       addToast('Ictihat aramasi baslatiliyor...', 'info');
       try {
         const baseSearchQuery = buildLegalKeywordQuery(keywords, { maxTerms: 8, maxLength: 220 }) || keywords.slice(0, 5).join(' ');
-        const rawSearchQuery = [analysisData?.legalSearchPacket?.searchSeedText || '', baseSearchQuery]
+        const rawSearchQuery = buildRoleAwareLegalSearchText([analysisData?.legalSearchPacket?.searchSeedText || '', baseSearchQuery]
           .filter(Boolean)
           .join(' ')
-          .trim();
+          .trim(), {
+          userRole,
+          legalSearchPacket: analysisData?.legalSearchPacket,
+          fallbackSummary: analysisData?.summary || '',
+          fallbackKeywords: keywords,
+        });
         const keyword = compactLegalSearchQuery(rawSearchQuery, { preserveKeywords: keywords }) || rawSearchQuery;
         const detailedResult = await searchLegalDecisionsDetailed({
           source: 'all',
@@ -549,7 +564,11 @@ export const AppMain: React.FC = () => {
           mergeLegalResults(newResults);
           addToast(`${newResults.length} adet emsal karar bulundu!`, 'success');
         } else {
-          addToast('Bu konuda emsal karar bulunamadi.', 'info');
+          const zeroResultMessage = detailedResult.diagnostics.zeroResultMessage;
+          if (zeroResultMessage) {
+            setError(zeroResultMessage);
+          }
+          addToast(zeroResultMessage || 'Bu konuda emsal karar bulunamadi.', 'info');
         }
       } catch (searchError) {
         console.error('Auto legal search error:', searchError);
@@ -730,6 +749,7 @@ export const AppMain: React.FC = () => {
         }
 
         const hasPreparedContent = preparedAttachments.uploadedFiles.length > 0
+          || preparedAttachments.temporaryEncryptedFiles.length > 0
           || Boolean(preparedAttachments.udfTextContent)
           || Boolean(preparedAttachments.wordTextContent);
 
@@ -737,7 +757,9 @@ export const AppMain: React.FC = () => {
           const chatAnalysis = await analyzeDocuments(
             preparedAttachments.uploadedFiles,
             preparedAttachments.udfTextContent,
-            preparedAttachments.wordTextContent
+            preparedAttachments.wordTextContent,
+            preparedAttachments.temporaryEncryptedFiles,
+            userRole
           );
           mergedAnalysisData = mergeAnalysisData(analysisData, chatAnalysis);
           mergedAnalysisSummary = mergedAnalysisData?.summary || '';
@@ -789,13 +811,14 @@ export const AppMain: React.FC = () => {
         return;
       }
 
-      if (detectLegalSearchIntent(normalizedMessage)) {
+      if (detectLegalSearchIntent(normalizedMessage) && !detectWebSearchIntent(normalizedMessage)) {
         const firstAttachment = chatSourceFiles[0];
         const documentBase64 = firstAttachment ? await fileToBase64(firstAttachment) : undefined;
         const searchedResults = await searchLegalFromChat({
           text: normalizedMessage || undefined,
           documentBase64,
           mimeType: firstAttachment?.type || undefined,
+          userRole,
         });
 
         if (searchedResults.length > 0) {
@@ -1022,7 +1045,7 @@ export const AppMain: React.FC = () => {
     } finally {
       setIsLoadingChat(false);
     }
-  }, [chatMessages, analysisData, searchKeywords, webSearchResult, legalSearchResults, docContent, specificsWithMissingInfo, mergeLegalResults, addToast, user, savePetitionToSupabase, missingInfoBlockingUnansweredCount, generatedPetition, petitionType, searchLegalFromChat]);
+  }, [chatMessages, analysisData, searchKeywords, webSearchResult, legalSearchResults, docContent, specificsWithMissingInfo, mergeLegalResults, addToast, user, savePetitionToSupabase, missingInfoBlockingUnansweredCount, generatedPetition, petitionType, searchLegalFromChat, userRole]);
 
   const handleRewriteText = useCallback(async (text: string): Promise<string> => {
     setError(null);

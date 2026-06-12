@@ -1,4 +1,5 @@
 import { applyCors, getSafeErrorMessage } from '../../lib/api/cors.js';
+import { getAuthenticatedUserFromRequest } from '../../lib/api/generationQuota.js';
 import { GEMINI_MODEL_NAME, getGeminiClient } from './_shared.js';
 import { getCurrentDateContext } from './current-date.js';
 
@@ -16,6 +17,7 @@ export default async function handler(req, res) {
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
     try {
+        await getAuthenticatedUserFromRequest(req);
         const ai = getGeminiClient();
         const params = req.body || {};
         const currentDateContext = getCurrentDateContext();
@@ -50,6 +52,6 @@ ${params.currentPetition || ''}
         res.json({ text: String(response?.text || '').trim() });
     } catch (error) {
         console.error('Review Error:', error);
-        res.status(500).json({ error: getSafeErrorMessage(error, 'Review API error') });
+        res.status(Number(error?.status) || 500).json({ error: getSafeErrorMessage(error, 'Review API error') });
     }
 }

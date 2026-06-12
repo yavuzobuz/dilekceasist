@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { __testables as petitionTestables } from '../backend/gemini/generate-petition.js';
 import { __testables as chatTestables } from '../backend/gemini/chat.js';
@@ -99,6 +99,23 @@ describe('generate-petition prompt evidence wiring', () => {
         expect(formatted).toContain('Davaci alacagin odenmedigini ileri suruyor.');
         expect(formatted).toContain('Temerrut tarihi net degil.');
     });
+
+    it('uses a 1.5x petition output token budget for model calls', async () => {
+        const generateContent = vi.fn(async () => ({ text: 'Olusturulmus dilekce' }));
+        const ai = {
+            models: {
+                generateContent,
+            },
+        };
+
+        await petitionTestables.generateWithFallback(ai, 'prompt', 'system');
+
+        expect(generateContent).toHaveBeenCalledWith(expect.objectContaining({
+            config: expect.objectContaining({
+                maxOutputTokens: 12288,
+            }),
+        }));
+    });
 });
 
 describe('chat context evidence wiring', () => {
@@ -117,13 +134,16 @@ describe('chat context evidence wiring', () => {
         });
 
         expect(instruction).toContain('Anahtar Kelimeler: ise iade, gecersiz fesih');
-        expect(instruction).toContain('Web Arastirma: Web arastirmasi gecersiz fesihte');
-        expect(instruction).toContain('Emsal Kararlar: 9. Hukuk Dairesi');
-        expect(instruction).toContain('WEB ARASTIRMASI OZETI:');
+        expect(instruction).toContain('=== WEB ARASTIRMASI SONUCLARI ===');
+        expect(instruction).toContain('Web arastirmasi gecersiz fesihte');
+        expect(instruction).toContain('=== EMSAL KARAR SONUCLARI ===');
+        expect(instruction).toContain('9. Hukuk Dairesi kararlari');
         expect(instruction).toContain('Ornek kaynak');
-        expect(instruction).toContain('Yapilandirilmis Emsal Sonuclari:');
+        expect(instruction).toContain('Detayli Sonuclar:');
         expect(instruction).toContain('Gecersiz fesih olcutlerini acikliyor.');
-        expect(instruction).toContain('Ek Metinler: Fesih bildirimi');
-        expect(instruction).toContain('Ozel Talimatlar: Kisa ve net yaz.');
+        expect(instruction).toContain('=== EK BELGELER ===');
+        expect(instruction).toContain('Fesih bildirimi');
+        expect(instruction).toContain('=== OZEL TALIMATLAR ===');
+        expect(instruction).toContain('Kisa ve net yaz.');
     });
 });

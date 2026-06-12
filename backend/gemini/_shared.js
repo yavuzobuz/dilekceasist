@@ -32,8 +32,12 @@ const createCredentialConfigError = (message) => {
     return error;
 };
 
-const validateServiceAccountCredentials = (envName, credentials) => {
-    const missingFields = ['client_email', 'private_key'].filter((field) => !String(credentials?.[field] || '').trim());
+const validateCredentialFields = (envName, credentials) => {
+    const credentialType = String(credentials?.type || '').trim();
+    const requiredFields = credentialType === 'authorized_user'
+        ? ['client_id', 'client_secret', 'refresh_token']
+        : ['client_email', 'private_key'];
+    const missingFields = requiredFields.filter((field) => !String(credentials?.[field] || '').trim());
     if (missingFields.length) {
         throw new Error(`${envName} is missing required field(s): ${missingFields.join(', ')}`);
     }
@@ -48,7 +52,7 @@ const parseJsonCredentialEnv = (envName, value = '') => {
         if (parsed?.private_key) {
             parsed.private_key = normalizePrivateKey(parsed.private_key);
         }
-        validateServiceAccountCredentials(envName, parsed);
+        validateCredentialFields(envName, parsed);
         return { credentials: parsed };
     } catch (cause) {
         return {
@@ -101,23 +105,33 @@ export const GOOGLE_VERTEX_LOCATION = firstNonEmptyEnv(
 const GOOGLE_AUTH_CREDENTIAL_CONFIG = resolveGoogleAuthCredentialConfig();
 export const GOOGLE_AUTH_CREDENTIALS = GOOGLE_AUTH_CREDENTIAL_CONFIG.credentials;
 export const GOOGLE_AUTH_CREDENTIALS_ERROR = GOOGLE_AUTH_CREDENTIAL_CONFIG.error;
-export const GEMINI_VERTEX_CREDENTIALS_CONFIGURED = Boolean(GOOGLE_VERTEX_PROJECT_ID && GOOGLE_VERTEX_LOCATION);
-export const GEMINI_MODEL_NAME = process.env.GEMINI_MODEL_NAME || process.env.VITE_GEMINI_MODEL_NAME || 'gemini-2.5-pro';
+export const GEMINI_VERTEX_CONFIGURED = Boolean(GOOGLE_VERTEX_PROJECT_ID && GOOGLE_VERTEX_LOCATION);
+export const GEMINI_EXPLICIT_CREDENTIALS_CONFIGURED = Boolean(GOOGLE_AUTH_CREDENTIALS);
+const IS_VERCEL_RUNTIME = firstNonEmptyEnv(process.env.VERCEL, process.env.NOW_REGION) !== '';
+export const GEMINI_VERTEX_CREDENTIALS_CONFIGURED = Boolean(
+    GEMINI_VERTEX_CONFIGURED &&
+    (!IS_VERCEL_RUNTIME || GEMINI_EXPLICIT_CREDENTIALS_CONFIGURED)
+);
+export const GEMINI_MODEL_NAME = process.env.GEMINI_MODEL_NAME || 'gemini-2.5-pro';
+export const GEMINI_ANALYZE_MODEL_NAME =
+    process.env.GEMINI_ANALYZE_MODEL_NAME ||
+    process.env.VITE_GEMINI_ANALYZE_MODEL_NAME ||
+    'gemini-2.5-flash';
+export const GEMINI_ANALYZE_FALLBACK_MODEL_NAME =
+    process.env.GEMINI_ANALYZE_FALLBACK_MODEL_NAME ||
+    process.env.VITE_GEMINI_ANALYZE_FALLBACK_MODEL_NAME ||
+    '';
 export const GEMINI_PETITION_MODEL_NAME =
     process.env.GEMINI_PETITION_MODEL_NAME ||
-    process.env.VITE_GEMINI_PETITION_MODEL_NAME ||
     'gemini-2.5-pro';
 export const GEMINI_STABLE_FALLBACK_MODEL_NAME =
     process.env.GEMINI_STABLE_FALLBACK_MODEL_NAME ||
-    process.env.VITE_GEMINI_STABLE_FALLBACK_MODEL_NAME ||
     'gemini-2.5-pro';
 export const GEMINI_LEGAL_SUMMARIZER_MODEL_NAME =
     process.env.GEMINI_LEGAL_SUMMARIZER_MODEL_NAME ||
-    process.env.VITE_GEMINI_LEGAL_SUMMARIZER_MODEL_NAME ||
     'gemini-2.5-pro';
 export const GEMINI_FLASH_PREVIEW_MODEL_NAME =
     process.env.GEMINI_FLASH_PREVIEW_MODEL_NAME ||
-    process.env.VITE_GEMINI_FLASH_PREVIEW_MODEL_NAME ||
     'gemini-2.5-pro';
 export const GEMINI_CREDENTIALS_CONFIGURED = GEMINI_VERTEX_CREDENTIALS_CONFIGURED;
 
@@ -134,13 +148,19 @@ const buildVertexServiceAccountOptions = () => ({
 });
 
 export const getGeminiClient = () => {
-    if (!GEMINI_VERTEX_CREDENTIALS_CONFIGURED) {
+    if (!GEMINI_VERTEX_CONFIGURED) {
         const error = new Error('GOOGLE_PROJECT_ID and GOOGLE_LOCATION are required for Vertex AI');
         error.status = 500;
         throw error;
     }
     if (GOOGLE_AUTH_CREDENTIALS_ERROR) {
         throw GOOGLE_AUTH_CREDENTIALS_ERROR;
+    }
+    if (IS_VERCEL_RUNTIME && !GEMINI_EXPLICIT_CREDENTIALS_CONFIGURED) {
+        const error = new Error('GOOGLE_APPLICATION_CREDENTIALS_JSON or GOOGLE_APPLICATION_CREDENTIALS_BASE64 is required for Vertex AI on Vercel');
+        error.status = 500;
+        error.code = 'GEMINI_VERTEX_CREDENTIALS_MISSING';
+        throw error;
     }
 
     return new GoogleGenAI(buildVertexServiceAccountOptions());

@@ -1,0 +1,253 @@
+[
+    {
+        "id":  "branch-ceza-uyusturucu-savunma-uzun",
+        "query":  "Ceza uzun metin uyusturucu ticareti savunma",
+        "source":  "all",
+        "expected":  {
+                         "domain":  "ceza",
+                         "birim":  "C10",
+                         "family":  "10. Ceza Dairesi"
+                     },
+        "mustConcepts":  [
+                             "uyusturucu",
+                             "ticaret kasti",
+                             "kullanmak icin bulundurma"
+                         ],
+        "forbiddenConcepts":  [
+                                  "hukuk dairesi",
+                                  "danistay",
+                                  "vergi"
+                              ],
+        "longText":  "Muvekkil hakkinda TCK 188 kapsaminda uyusturucu madde ticareti sucu nedeniyle kamu davasi acilmistir. Olay, gece saatlerinde apartman onunde yapilan kisa sureli kolluk izlemi, sonrasinda ikamette arama ve ayni dosyada dinlenen uc kullanici tanik beyanina dayanmaktadir. Aramada farkli posetlerde az miktarda uyusturucu madde, mutfakta kullanilan hassas terazi oldugu iddia edilen tarti, bos kilitli posetler ve bir miktar nakit ele gecmistir. Savcilik, madde cesitliligi, posetler ve tanik beyanlarini birlikte yorumlayarak ticaret kastinin sabit oldugunu ileri surmektedir. Ancak fiziki takip tutanaklarinda muvekkilin madde sattigina dair gozlem yoktur; kamera kayitlari sadece apartmana giris cikislari gostermekte, para alisverisi ya da teslim anini gostermemektedir. Kullanici oldugu soylenen taniklardan biri maddeyi muvekkilden almadigini, digeri kollukta baski altinda ifade verdigini, ucuncusu ise tarihi ve miktari hatirlamadigini soylemistir. Telefon incelemesinde satisa iliskin net mesaj yoktur; mesajlarda borc, ortak arkadas ve bulusma ifadeleri bulunmakta, bunlar savunmaya gore gunluk sosyal iliski kapsamindadir. Muvekkilin uzun sureli kullanici oldugunu gosteren tedavi kaydi, denetimli serbestlik dosyasi ve aile beyanlari vardir. Ele gecen miktarin kisisel kullanim siniri, TCK 191 kullanmak icin bulundurma ayrimi, supheden sanik yararlanir ilkesi, ticaret kastinin kesin ve somut delillerle ispatlanmasi geregi, kullanici tanik beyanlarinin celiskili olmasi ve sadece hassas terazi-poset bulunmasinin mahkumiyet icin yeterli sayilip sayilmayacagi tartisilmaktadir. Dosyada arama kararinin kapsamindan fazla yere girildigi, tutanakta saat ve imza eksikleri bulundugu, kriminal rapor ile elkoyma listesi arasinda gramaj farki oldugu da savunulacaktir. Aranan emsal, TCK 188 ile TCK 191 ayriminda ticaret kastinin nasil kuruldugunu, kullanici tanik beyaninin tek basina yeterli olup olmadigini, hassas terazi ve paketleme materyalinin hangi ek delillerle anlam kazandigini, fiziki takip bulunmayan dosyada beraat ya da bozma verilip verilmeyecegini gosteren Yargitay kararlaridir. Mahkeme hem lehe hem aleyhe delilleri birlikte degerlendirmeli, taniklarin celiskisini gidermeli, arama ve elkoyma usulundeki eksikliklerin delil degerine etkisini tartismali, gerekceyi sadece kalip ifadelerle degil somut olgularla kurmalidir. Ayrica dosyada delillerin elde edilis zamani, taraflarin onceki beyanlari, uzman raporlarinin birbirini hangi noktada dogruladigi, hangi noktada celistigi, mahkemenin eksik inceleme yapip yapmadigi, usul ekonomisi ile adil yargilanma dengesinin nasil kurulacagi ve karar gerekcesinin somut olgulara dayanip dayanmadigi da tartisilacaktir. Bu nedenle arama, sadece kanun maddesini degil olay zincirini, ispat sorununu, kusur veya sorumluluk paylasimini, delil degerini ve benzer dosyalarda ust mahkemenin hangi ayrimla bozma ya da onama verdigini birlikte yakalamalidir."
+    },
+    {
+        "id":  "branch-is-sgk-rucu-uzun",
+        "query":  "Is hukuku uzun metin is kazasi SGK rucu",
+        "source":  "all",
+        "expected":  {
+                         "domain":  "is_hukuku",
+                         "birim":  "H10",
+                         "family":  "10. Hukuk Dairesi"
+                     },
+        "mustConcepts":  [
+                             "is kazasi",
+                             "sgk",
+                             "rucu"
+                         ],
+        "forbiddenConcepts":  [
+                                  "fazla mesai",
+                                  "ceza dairesi",
+                                  "danistay"
+                              ],
+        "longText":  "Sigortali isci, metal parca uretimi yapan fabrikada pres makinesinde calisirken sag elini kaliba kaptirmis, olay sonucunda surekli is goremezlik geliri baglanmistir. SGK, gelirlerin pesin sermaye degeri, gecici is goremezlik odemeleri ve tedavi giderleri icin isverene karsi rucu alacagi istemektedir. Dosyada is kazasi bildirim formu, is guvenligi uzmaninin olay sonrasi raporu, vardiya cizelgeleri, makinenin bakim kayitlari, risk degerlendirme formu, egitim imza listeleri ve tanik anlatimlari bulunmaktadir. Kurum, makinede cift el kumanda sisteminin devre disi birakildigini, koruyucu kafesin olay tarihinde takili olmadigini, isciye yeterli egitim verilmedigini ve isverenin 5510 sayili Kanun m.21 anlaminda kusurlu oldugunu ileri surmektedir. Isveren ise iscinin talimatlara aykiri sekilde makineye mudahale ettigini, uretim baskisi olmadigini, egitimlerin verildigini, kisisel koruyucu donanim zimmetlerinin imzali oldugunu ve asil kusurun sigortalida oldugunu savunmaktadir. Alt isveren-asÄ±l isveren iliskisi, makinenin bakimindan sorumlu teknik servis firmasinin kusuru, kaza aninda vardiya amirinin gozetim gorevi, denetim formlarinin sonradan duzenlenip duzenlenmedigi ve kusur oraninin hangi bilirkiÅŸi uzmanligi ile belirlenmesi gerektigi tartisilmaktadir. Ilk rapor isverene yuzde yetmis kusur vermis, ikinci rapor isci davranisini agir kusur saymis, ucuncu raporda ise makine emniyet sisteminin pasif olmasi temel neden kabul edilmistir. Aranan emsal, is kazasi ve SGK rucu davalarinda kusur oraninin belirlenmesi, 5510/21 kapsaminda isverenin sorumlulugu, is sagligi ve guvenligi onlemlerinin kagit uzerinde alinmis gorunmesinin yeterli olup olmadigi, isci kusurunun rucu miktarina etkisi, alt isveren ve ucuncu kisi kusurunun hesaba katilmasi, bilirkiÅŸi raporlari celistiginde mahkemenin yeni heyet raporu almasi gerekip gerekmedigi konularini aciklamalidir. Dosyada ayrica zamanaÅŸimi, pesin sermaye degeri hesabinin hangi tarihe gore yapilacagi, Kurumun talep kalemleri arasinda nedensellik bagi bulunup bulunmadigi, is kazasinin meslek hastaligi ile karistirilmamasi ve mahkemenin gerekcesinde hangi delile neden ustunluk verdigini gostermesi gerekmektedir. Benzer olaylarda Yargitay\u0027in bozma ve onama kriterlerini gosteren kararlar aranmaktadir. Ayrica dosyada delillerin elde edilis zamani, taraflarin onceki beyanlari, uzman raporlarinin birbirini hangi noktada dogruladigi, hangi noktada celistigi, mahkemenin eksik inceleme yapip yapmadigi, usul ekonomisi ile adil yargilanma dengesinin nasil kurulacagi ve karar gerekcesinin somut olgulara dayanip dayanmadigi da tartisilacaktir. Bu nedenle arama, sadece kanun maddesini degil olay zincirini, ispat sorununu, kusur veya sorumluluk paylasimini, delil degerini ve benzer dosyalarda ust mahkemenin hangi ayrimla bozma ya da onama verdigini birlikte yakalamalidir."
+    },
+    {
+        "id":  "branch-aile-6284-uzun",
+        "query":  "Aile uzun metin 6284 uzaklastirma ortak konut",
+        "source":  "all",
+        "expected":  {
+                         "domain":  "aile",
+                         "birim":  "H2",
+                         "family":  "2. Hukuk Dairesi"
+                     },
+        "mustConcepts":  [
+                             "6284",
+                             "uzaklastirma",
+                             "ortak konut"
+                         ],
+        "forbiddenConcepts":  [
+                                  "ceza dairesi",
+                                  "danistay",
+                                  "vergi"
+                              ],
+        "longText":  "6284 sayili Kanun uyarinca musterek konuttan derhal uzaklastirma, musterek konutun korunan kisiye tahsisi, konuta isyerine ve okula yaklasmama, iletisim araclariyla rahatsiz etmeme, koruyucu tedbir, onleyici tedbir ve tedbir ihlali nedeniyle zorlama hapsi konulu emsal karar araniyor. Basvuran es, karsi tarafin ortak konutta fiziksel siddet uyguladigini, telefonla surekli aradigini, isyerine gelerek baski kurdugunu, cocuklarin okul cikisinda takip ettigini ve sosyal medya uzerinden hakaret ettigini ileri surmektedir. Dosyada aile hekimi raporu, kolluk tutanagi, komsu beyanlari, mesaj ekran goruntuleri, okul rehberlik servisi yazisi ve daha once verilmis kisa sureli uzaklastirma karari bulunmaktadir. Karsi taraf, iddialarin bosanma ve velayet davasinda avantaj saglamak icin ileri suruldugunu, mesajlarin baglamindan koparildigini, ortak konutun kendi adina kayitli oldugunu ve cocuklarla kisisel iliski kurmasinin engellendigini savunmaktadir. Arama, bosanma nafaka velayet kararlarini degil, 6284 sayili Kanun kapsaminda musterek konuttan uzaklastirma ve musterek konutun korunan kisiye tahsisi kararlarini oncelemelidir. UyuÅŸmazlikta siddetin tam ispat gerektirip gerektirmedigi, yaklasik ispatin yeterli olup olmadigi, ortak konuttan uzaklastirma tedbirinin mulkiyet hakkina etkisi, iletisim araclariyla rahatsiz etmeme, silah teslimi, cocuk teslimi sirasinda yaklasmama ve tedbirin suresi tartisilmaktadir. Ayrica tedbir kararinin ihlali nedeniyle zorlama hapsi talep edilmistir; karsi taraf karar teblig edilmeden ihlal yaptigi iddiasinin dinlenemeyecegini, karar metninin belirsiz oldugunu, sadece sosyal medya paylasiminin ihlal sayilamayacagini ve hukuki dinlenilme hakkina aykiri karar verildigini belirtmistir. Aranan emsal, aile mahkemesinin 6284 kapsaminda verdigi uzaklastirma kararinin sinirlarini, koruyucu ve onleyici tedbir ayrimini, ortak konut tahsisini, tedbir ihlalinde zorlama hapsi sartlarini, karar tebligi ve ihlal eylemi arasindaki bagi, karar metninde hangi davranislarin yasaklandiginin acik yazilmasi gerektigini gostermelidir. Dosyada mesaj, takip, ekonomik baski, cocuklar uzerinden iletisim kurma ve ortak konuta girme davranislari birlikte degerlendirilecektir. Bu nedenle metin, 6284, uzaklastirma, musterek konut, ortak konut, koruyucu tedbir, onleyici tedbir, zorlama hapsi, tedbir ihlali ve aile mahkemesi ifadelerini karar aramasinda ana eksen yapmalidir. Karar aramasinda ozellikle tedbir kararina aykirilik halinde aile mahkemesinin gorevi, ihlal eyleminin hangi tedbirle baglantili oldugu, teblig ve uyarinin kararda yer alip almadigi, tedbirin uzatilmasi veya kaldirilmasi ve korunan kisinin guvenligi ile karsi tarafin savunma hakki arasindaki denge de bulunmalidir."
+    },
+    {
+        "id":  "branch-borclar-arsa-payi-uzun",
+        "query":  "Borclar uzun metin arsa payi insaat eksik ifa",
+        "source":  "all",
+        "expected":  {
+                         "domain":  "borclar",
+                         "birim":  "H6",
+                         "family":  "6. Hukuk Dairesi"
+                     },
+        "mustConcepts":  [
+                             "arsa payi karsiligi insaat",
+                             "ayipli is",
+                             "gecikme tazminati"
+                         ],
+        "forbiddenConcepts":  [
+                                  "ceza dairesi",
+                                  "danistay",
+                                  "muris muvazaasi"
+                              ],
+        "longText":  "Arsa payi karsiligi insaat yapim sozlesmesinden kaynaklanan gecikme tazminati ile eksik ve ayipli islerin tahsili istemine iliskin Yargitay emsali araniyor. Arsa sahibi ile yuklenici arasinda noter duzenleme seklinde kat karsiligi insaat sozlesmesi yapilmis, sozlesmede arsa sahibine belirli bagimsiz bolumlerin iskan ruhsati alinmis halde teslim edilecegi, ortak alanlarin tamamlanacagi ve gec teslim halinde gecikme tazminati odenecegi kararlastirilmistir. Yuklenici teslim tarihini gecirmis, bir kisim bagimsiz bolumleri eksik imalat ve ayipli imalatla teslim etmis, otopark, asansor, mantolama, yangin tesisati ve ortak alan isleri projeye aykiri kalmis, yapi kullanma izin belgesi alinmadigi icin arsa sahibi bolumleri satamamÄ±s veya kiraya verememistir. Arsa sahibi gecikme tazminati, kira tazminati, eksik isler bedeli, ayipli islerin giderim bedeli ve ihtar tarihinden itibaren faiz talep etmektedir. Yuklenici ise belediye ruhsat surecinin uzadigini, proje tadilati istendigini, arsa sahibinin tapu devrinde geciktigini, hakli gecikme suresi bulundugunu ve bazi imalatlarin fazla imalat oldugunu savunmaktadir. Dosyada sozlesme, teknik sartname, ek protokol, ihtarname, belediye yazilari, ruhsat ve iskan belgeleri, insaat seviyesi tespitleri, fotograf kayitlari, kira rayic raporu ve teknik bilirkiÅŸi raporlari vardir. Aranan kararlar, arsa payi karsiligi insaat sozlesmesi, kat karsiligi insaat sozlesmesi, yuklenici temerrudu, gec teslim, gecikme tazminati, kira tazminati, eksik isler bedeli, ayipli is, ayipli imalat, eksik imalat, iskan ruhsati, yapi kullanma izin belgesi ve bagimsiz bolum teslimi ifadelerini birlikte icermelidir. UyuÅŸmazlikta hakli gecikme suresinin yapim suresine eklenip eklenmeyecegi, gecikme tazminatinin hangi tarihe kadar hesaplanacagi, eksik ve ayipli islerin uzman bilirkiÅŸi tarafindan nasil ayrilacagi, rayic kira bedeli ile cezai sartin birlikte istenip istenemeyecegi ve temerrut icin ihtar gerekip gerekmedigi tartisilmaktadir. Mahkeme sadece kira sozlesmesi veya genel alacak kararlarini degil, eser sozlesmesinin bir turu olan arsa payi karsiligi insaat kararlarini bulmalidir. Bu arama metni, eksik iÅŸler bedeli ve gecikme tazminati talebi, yuklenici, arsa sahibi, bagimsiz bolum, iskan alinmamasi ve ayipli imalat kavramlarini karar aramasinin merkezine koymalidir. Sonucta bulunacak emsal, gecikme tazminatina faiz icin temerrut ihtari gerekip gerekmedigini, yapim suresine eklenecek hakli gecikme gunlerini, kismi teslim veya satilan bagimsiz bolumlerin hesaba etkisini ve bilirkiÅŸi raporunda Bayindirlik birim fiyati yerine rayic bedel kullanilip kullanilmayacagini da tartismalidir."
+    },
+    {
+        "id":  "branch-gayrimenkul-muris-tapu-uzun",
+        "query":  "Gayrimenkul uzun metin muris muvazaasi tapu iptali",
+        "source":  "all",
+        "expected":  {
+                         "domain":  "gayrimenkul",
+                         "birim":  "H1",
+                         "family":  "1. Hukuk Dairesi"
+                     },
+        "mustConcepts":  [
+                             "muris muvazaasi",
+                             "tapu iptali",
+                             "tescil"
+                         ],
+        "forbiddenConcepts":  [
+                                  "ceza dairesi",
+                                  "danistay",
+                                  "marka"
+                              ],
+        "longText":  "Miras birakan, olumunden yaklasik iki yil once sehir merkezindeki dairesini ve koydeki tarla paylarini tapuda satis gibi gostererek tek cocuguna devretmistir. Diger mirascilar, devirlerin gercekte bagis oldugunu, murisin mal kacirma amaciyla hareket ettigini, satis bedelinin odenmedigini ve muris muvazaasi nedeniyle tapu iptali ve tescil isteme haklari bulundugunu ileri surmektedir. Davali mirasci, murise uzun yillar baktigini, hastane masraflarini karsiladigini, banka yoluyla kismi odemeler yaptigini, ayrica murisin diger mirascilarla uzun suredir gorusmedigini ve gercek iradesinin satis oldugunu savunmaktadir. Dosyada tapu akit tablolari, banka hareketleri, murisin saglik raporlari, tanik beyanlari, belediye rayicleri, ekspertiz raporu, aile ici mesajlasmalar ve murisin olumunden once duzenlenen vekaletname vardir. Davacilar, satis bedelinin rayicin cok altinda oldugunu, davalinin ekonomik gucunun bu tasinmazlari almaya yetmedigini, murisin devirden sonra da tasinmazlari kullanmaya devam ettigini ve davalinin bedel odedigini gosteren belgelerin aciklama kisminin sonradan duzenlendigini ileri surmektedir. Davali ise murisin bakim ve ilgi beklentisi nedeniyle devri yaptigini, bunun muvazaa degil gercek satis ya da minnet borcu kapsaminda degerlendirilmesi gerektigini belirtmektedir. Aranan emsal, muris muvazaasi davalarinda miras birakanin gercek iradesinin belirlenmesi, bedelin rayice oranÄ±, alicinin ekonomik gucu, aile iliskileri, murisin bakim ihtiyaci, tasinmazin fiili kullanimi, tapuda satis gosterilen islemin gizli bagis olup olmadigi, tanik beyanlari ile resmi belgelerin birlikte degerlendirilmesi ve tapu iptali tescil talebinin hangi kosullarda kabul edilecegini gostermelidir. Ayrica tenkis talebinin ikincil olarak ileri surulup surulemeyecegi, pay oranina gore tescil, zamanaÅŸimi ya da hak dusurucu sure bulunup bulunmadigi, mirascilarin davaya katilimi ve mahkemenin bilirkiÅŸi raporu ile tanik anlatimlari arasindaki celiskiyi nasil gidermesi gerektigi de tartismalidir. Benzer olaylarda Yargitay\u0027in bozma gerekceleri ve ispat yuku yaklasimi aranacaktir. Ayrica dosyada delillerin elde edilis zamani, taraflarin onceki beyanlari, uzman raporlarinin birbirini hangi noktada dogruladigi, hangi noktada celistigi, mahkemenin eksik inceleme yapip yapmadigi, usul ekonomisi ile adil yargilanma dengesinin nasil kurulacagi ve karar gerekcesinin somut olgulara dayanip dayanmadigi da tartisilacaktir. Bu nedenle arama, sadece kanun maddesini degil olay zincirini, ispat sorununu, kusur veya sorumluluk paylasimini, delil degerini ve benzer dosyalarda ust mahkemenin hangi ayrimla bozma ya da onama verdigini birlikte yakalamalidir."
+    },
+    {
+        "id":  "branch-miras-tenkis-uzun",
+        "query":  "Miras uzun metin tenkis sakli pay tasarruf nisabi",
+        "source":  "all",
+        "expected":  {
+                         "domain":  "miras",
+                         "birim":  "H7",
+                         "family":  "7. Hukuk Dairesi"
+                     },
+        "mustConcepts":  [
+                             "tenkis",
+                             "sakli pay",
+                             "miras payi"
+                         ],
+        "forbiddenConcepts":  [
+                                  "ceza dairesi",
+                                  "danistay",
+                                  "marka"
+                              ],
+        "longText":  "Miras birakan, olumunden once bir cocuguna sirket hisseleri, bir yazlik tasinmaz ve yuksek tutarda banka havalesi yapmis; diger mirascilar bu kazandirmalarin sakli paylarini zedeledigini belirterek tenkis davasi acmistir. Davacilar, devirlerin gorunurde satis ve borc odemesi gibi gosterildigini ancak gercekte karsiliksiz kazandirma oldugunu, miras birakanin tasarruf nisabini astigini, tereke aktif ve pasifinin dogru belirlenmedigini ileri surmektedir. Davali ise sirket hisselerini emek karsiligi aldigini, yazlik tasinmaz bedelini banka kredisiyle odedigini, havalelerin aile isletmesindeki ortak giderlere iliskin oldugunu ve sakli pay ihlali bulunmadigini savunmaktadir. Dosyada veraset ilami, banka kayitlari, tapu senetleri, sirket pay defteri, bilirkiÅŸi degerleme raporu, miras birakanin saglik ve gelir kayitlari, aile ici yazismalar ve tanik beyanlari yer almaktadir. UyuÅŸmazlik, tenkise tabi kazandirmalarin neler oldugu, kazandirma tarihindeki deger ile Ã¶lÃ¼m tarihindeki deger arasinda hangi hesabÄ±n kullanilacagi, tasarruf nisabinin nasil belirlenecegi, sakli pay oranlarinin hangi mirasci grubu icin nasil hesaplanacagi, sirket hisselerinin aktif degerinin ticari defterlere gore mi yoksa piyasa degerine gore mi alinacagi, davalinin emek ve bakim savunmasinin tenkis hesabina etkisi ve kazandirmalarin sirasi uzerinde yogunlasmaktadir. Aranan emsal, tenkis davalarinda sakli pay, tasarruf nisabi, kazandirmalarin tenkise tabi tutulmasi, miras payi, denklestirme ile tenkis ayrimi, olumden once yapilan satis gorunumlu islemlerin hesaba katilmasi, bilirkiÅŸi raporunun denetimi ve davacinin ispat yukunu gostermelidir. Mahkeme, sadece tapu bedellerine bakarak karar vermemeli; terekenin tum aktif pasifini, borclarin gercekligini, miras birakanin kazandirma iradesini, davalinin katkisini ve sakli payi zedeleyen somut tutari acikca hesaplamalidir. Ayrica faiz baslangici, tercih hakki, nakden tenkis ile aynen iade arasindaki iliski ve birden cok kazandirma varsa hangi sirayla tenkis yapilacagi konusunda da Yargitay uygulamasi aranacaktir. Ayrica dosyada delillerin elde edilis zamani, taraflarin onceki beyanlari, uzman raporlarinin birbirini hangi noktada dogruladigi, hangi noktada celistigi, mahkemenin eksik inceleme yapip yapmadigi, usul ekonomisi ile adil yargilanma dengesinin nasil kurulacagi ve karar gerekcesinin somut olgulara dayanip dayanmadigi da tartisilacaktir. Bu nedenle arama, sadece kanun maddesini degil olay zincirini, ispat sorununu, kusur veya sorumluluk paylasimini, delil degerini ve benzer dosyalarda ust mahkemenin hangi ayrimla bozma ya da onama verdigini birlikte yakalamalidir."
+    },
+    {
+        "id":  "branch-tuketici-ayipli-mal-uzun",
+        "query":  "Tuketici uzun metin ayipli mal arac bedel iadesi",
+        "source":  "all",
+        "expected":  {
+                         "domain":  "tuketici",
+                         "birim":  "H3",
+                         "family":  "3. Hukuk Dairesi"
+                     },
+        "mustConcepts":  [
+                             "ayipli mal",
+                             "bedel iadesi",
+                             "ucretsiz onarim"
+                         ],
+        "forbiddenConcepts":  [
+                                  "ceza dairesi",
+                                  "danistay",
+                                  "marka"
+                              ],
+        "longText":  "Tuketici, sifir kilometre olarak satin aldigi aracÄ±n teslimden kisa sure sonra motor ariza lambasi yakmasi, sanziman vuruntusu yapmasi ve yag eksiltmesi nedeniyle yetkili servise defalarca basvurmustur. Servis ilk basvuruda yazilim guncellemesi yapmis, ikinci basvuruda parca degistirmis, ucuncu basvuruda kullanici hatasi oldugunu ileri surmus, ancak arac ayni arizayi tekrar etmistir. Tuketici, 6502 sayili Kanun kapsaminda ayipli mal nedeniyle sozlesmeden donme ve bedel iadesi, olmazsa ayipsiz misli ile degisim veya Ã¼cretsiz onarim haklarini kullanmak istemektedir. Satici ve distribÃ¼tor, aracin kullanilabilir durumda oldugunu, arizanin ekonomik degeri dusurmedigini, tuketicinin bakim periyotlarina uymadigini ve onarim hakkini kabul ettigini savunmaktadir. Dosyada satis sozlesmesi, garanti belgesi, servis formlari, ariza tespit kayitlari, ekspertiz raporu, ihtarnameler, araÃ§ takip sistemi verileri ve tuketicinin araci kullanamadigi doneme iliskin ikame arac masraflari vardir. BilirkiÅŸi raporlarindan biri arizanin uretim kaynakli gizli ayip oldugunu, digeri ise arizanin giderilebilir nitelikte oldugunu belirtmistir. UyuÅŸmazlik, ayibin teslim aninda mevcut sayilip sayilmayacagi, ispat yuku, garanti suresi icindeki tekrar eden arizanin seÃ§imlik haklari nasil etkiledigi, tuketicinin Ã¼cretsiz onarimi kabul etmesinin bedel iadesi hakkindan feragat anlamina gelip gelmeyecegi, aracÄ±n kullanilmasindan dogan fayda indirimi yapilip yapilmayacagi ve satici ile ithalatcinin birlikte sorumlulugu konularinda yogunlasmaktadir. Aranan emsal, ayipli mal, gizli ayip, bedel iadesi, Ã¼cretsiz onarim, ayipsiz misli ile degisim, servis surecleri, bilirkiÅŸi raporu celiskisi ve tuketicinin seÃ§imlik haklarinin sinirlari konusunda Yargitay\u0027in hangi kriterleri kullandigini gostermelidir. Mahkeme, sadece servis kaydinin bulunmasina degil, arizanin tekrar edip etmedigine, aracÄ±n guvenli kullanimini etkileyip etkilemedigine, tuketicinin makul beklentisine, ihtar tarihine, zamanaÅŸimi-defi savunmasina ve taraflarin ticari konumuna bakarak gerekce kurmalidir. Ayrica dosyada delillerin elde edilis zamani, taraflarin onceki beyanlari, uzman raporlarinin birbirini hangi noktada dogruladigi, hangi noktada celistigi, mahkemenin eksik inceleme yapip yapmadigi, usul ekonomisi ile adil yargilanma dengesinin nasil kurulacagi ve karar gerekcesinin somut olgulara dayanip dayanmadigi da tartisilacaktir. Bu nedenle arama, sadece kanun maddesini degil olay zincirini, ispat sorununu, kusur veya sorumluluk paylasimini, delil degerini ve benzer dosyalarda ust mahkemenin hangi ayrimla bozma ya da onama verdigini birlikte yakalamalidir."
+    },
+    {
+        "id":  "branch-ticaret-genel-kurul-uzun",
+        "query":  "Ticaret uzun metin anonim sirket genel kurul iptali",
+        "source":  "all",
+        "expected":  {
+                         "domain":  "ticaret",
+                         "birim":  "H11",
+                         "family":  "11. Hukuk Dairesi"
+                     },
+        "mustConcepts":  [
+                             "genel kurul",
+                             "pay sahipligi",
+                             "cagri usulsuzlugu"
+                         ],
+        "forbiddenConcepts":  [
+                                  "tapu",
+                                  "muris muvazaasi",
+                                  "ceza dairesi"
+                              ],
+        "longText":  "Anonim sirket genel kurul kararlarinin iptali, TTK 445, TTK 446, pay sahipligi, cagri usulsuzlugu ve muhalefet serhi konulu Yargitay emsali araniyor. Anonim sirketin olagan genel kurul toplantisinda sermaye artirimi, yonetim kurulu ibrasi, kar dagitilmamasi ve esas sozlesme degisikligi kararlari alinmistir. Azlik pay sahibi davaci, toplantÄ±ya cagri usulunun kanuna ve esas sozlesmeye aykiri oldugunu, ilan ve davetlerin zamaninda yapilmadigini, gundemin yeterince acik yazilmadigini, finansal tablolarin toplantidan once pay sahiplerinin incelemesine sunulmadigini, bilgi alma ve inceleme hakkinin engellendigini, sorularinin cevaplanmadigini ve kararlarin dÃ¼rÃ¼stlÃ¼k kuralina aykiri sekilde hakim ortak lehine alindigini ileri surerek genel kurul kararinin iptalini istemektedir. Sirket, cagrinin Ticaret Sicili Gazetesi ve internet sitesinde ilan edildigini, davacinin toplantÄ±ya katilip olumsuz oy kullandigini, muhalefet serhini tutanaga gecirdigini, iptal davasinin uc aylik sure icinde acilip acilmadiginin incelenmesi gerektigini ve sermaye artiriminin sirketin finansman ihtiyaci nedeniyle zorunlu oldugunu savunmaktadir. Dosyada genel kurul tutanagi, hazir bulunanlar listesi, vekaletnameler, pay defteri, ilan ornekleri, finansal tablolar, denetci raporu, e-posta yazismalari ve yonetim kurulu kararlari vardir. Arama, genel borclar veya marka kararlarini degil, anonim sirket genel kurul kararinin iptali kararlarini bulmalidir. Ana ifadeler: genel kurul karari iptali, TTK 445, TTK 446, pay sahipligi, dava acma hakki, pay sahibi, muhalefet serhi, cagri usulsuzlugu, gundeme baglilik, bilgi alma hakki, finansal tablolarin incelemeye sunulmamasi, azlik haklari, hakim ortak, dÃ¼rÃ¼stlÃ¼k kurali. UyuÅŸmazlikta pay sahibinin dava ehliyeti, toplantÄ±ya katilan pay sahibinin hangi sartlarda iptal davasi acabilecegi, olumsuz oy ve muhalefet serhinin yeterliligi, cagri eksikliginin tek basina iptal nedeni olup olmayacagi, karar ile ihlal arasinda nedensellik aranip aranmayacagi ve butlan ile iptal edilebilirlik ayrimi tartisilmaktadir. Mahkeme, pay sahipligi haklarinin korunmasini, cogunluk gucunun kotuye kullanilip kullanilmadigini, bilgi alma taleplerinin etkili cevaplanip cevaplanmadigini ve kararlarin kanuna esas sozlesmeye veya dÃ¼rÃ¼stlÃ¼k kuralina aykiri olup olmadigini somut gerekceyle incelemelidir. Emsal aramada yonetim kurulu karari iptali veya marka iltibas sonucu degil, sirket merkezinin bulundugu asliye ticaret mahkemesinde acilan genel kurul kararinin iptali davasi, pay defteri, hazir bulunanlar listesi, vekaleten katilim, nisap, gundem disi karar ve azlik pay sahibinin iptal hakki birlikte gecmelidir."
+    },
+    {
+        "id":  "branch-icra-menfi-tespit-uzun",
+        "query":  "Icra uzun metin menfi tespit teminat senedi",
+        "source":  "all",
+        "expected":  {
+                         "domain":  "icra",
+                         "birim":  "H11",
+                         "family":  "11. Hukuk Dairesi"
+                     },
+        "mustConcepts":  [
+                             "menfi tespit",
+                             "istirdat",
+                             "icra takibi"
+                         ],
+        "forbiddenConcepts":  [
+                                  "ceza dairesi",
+                                  "danistay",
+                                  "muris muvazaasi"
+                              ],
+        "longText":  "Icra ve Iflas Kanunu 72 kapsaminda menfi tespit davasi, istirdat davasi, icra takibi, ihtiyati tedbir, teminat senedi ve borclu olmadiginin tespiti konulu Yargitay emsali araniyor. Borclu hakkinda kambiyo senedine dayali icra takibi baslatilmis, borclu senedin teminat amaciyla verildigini, asil borc iliskisinin dogmadigini ve takip konusu borcun bulunmadigini ileri surerek menfi tespit davasi acmistir. Borclu, takip tehdidi nedeniyle haciz baskisi altinda kismi odeme yaptigini, bu nedenle odedigi tutar icin istirdat isteminin de degerlendirilmesi gerektigini belirtmektedir. Alacakli, senedin kayitsiz sartsiz borc ikrari oldugunu, kambiyo vasfini tasidigini, borclunun imzayi inkar etmedigini ve ticari defterlerde borcun kayitli oldugunu savunmaktadir. Borclu ise taraflar arasinda makine satisi ve servis sozlesmesi gorusmeleri yapildigini, senedin teslimat ve kurulum tamamlanincaya kadar guvence olarak alindigini, makinenin hic teslim edilmedigini, buna ragmen senedin takibe konuldugunu ileri surmektedir. Dosyada senet asli, cari hesap ekstresi, e-posta yazismalari, teklif formu, irsaliye taslaklari, banka dekontlari, ihtarnameler, ticari defter kayitlari ve icra dosyasi vardir. Arama, itirazin iptali veya genel cari hesap alacagi kararlarini degil, menfi tespit ve istirdat kararlarini bulmalidir. Ana ifadeler: menfi tespit, istirdat, IÄ°K 72, icra takibi, borclu olmadiginin tespiti, teminat senedi, kambiyo senedi, ihtiyati tedbir, takibin durdurulmasi, takipten sonra odeme, kotu niyet tazminati, haksiz takip, borcun bulunmadigi iddiasi. UyuÅŸmazlikta teminat senedi iddiasinin yazili delille ispatlanip ispatlanmayacagi, ticari defterlerin tek basina alacagi kanitlayip kanitlamayacagi, menfi tespit davasinda ispat yuku, takibin durdurulmasi icin yatirilan teminat, takip devam ederken yapilan odemenin davayi istirdat davasina donusturup donusturmedigi ve alacaklinin kotu niyetli sayilma sartlari tartisilmaktadir. Mahkeme, kambiyo senedinin soyut borc ikrari niteligini kabul ederken temel iliskiye dair yazili delilleri de degerlendirmeli, senedin hangi nedenle verildigini, teslimat yapilip yapilmadigini, icra takibine konu borcun gercekten bulunup bulunmadigini ve takip baskisi altinda yapilan odemenin iadesi gerekip gerekmedigini acik gerekceyle tartismalidir. Sonuc aramasinda ozellikle takipten once menfi tespit, takipten sonra menfi tespit, tedbir teminati, icra dosyasina depo edilen para, kesinlesmeden teminat iadesi, dava sirasinda borcun odenmesi ve menfi tespit davasinin istirdat davasina donusmesi ifadeleri yer almalidir."
+    },
+    {
+        "id":  "branch-idare-imar-uzun",
+        "query":  "Idare uzun metin imar plani yikim ruhsat kazanilmis hak",
+        "source":  "all",
+        "expected":  {
+                         "domain":  "idare",
+                         "birim":  "D6",
+                         "family":  "6. Daire"
+                     },
+        "mustConcepts":  [
+                             "imar plani",
+                             "yapi ruhsati",
+                             "kazanilmis hak"
+                         ],
+        "forbiddenConcepts":  [
+                                  "hukuk dairesi",
+                                  "ceza dairesi",
+                                  "anayasa mahkemesi"
+                              ],
+        "longText":  "Davaci sirket, belediyeden aldigi yapi ruhsati ve onayli mimari projeye dayanarak karma kullanimli bir yapinin insaatina baslamis, insaat belirli seviyeye geldikten sonra yeni imar plani yururluge girmis ve belediye ruhsatin dayandigi plan kararlarinin degistigini belirterek ruhsati iptal edip yikim karari almistir. Davaci, ruhsatin kazanilmis hak dogurdugunu, insaatin hukuka uygun basladigini, idarenin uzun sure sessiz kaldigini, yikim kararinin olcululuk ve hukuki guvenlik ilkelerine aykiri oldugunu ileri surmektedir. Belediye ise onceki ruhsatin plan notlarina aykiri verildigini, cekme mesafesi ve emsal hesabinda hata yapildigini, kamu yarari geregi plan degisikligi yapildigini ve kazanilmis haktan soz edilemeyecegini savunmaktadir. Dosyada ruhsat, tadilat ruhsati, imar durumu belgesi, plan notlari, belediye encumeni karari, teknik inceleme raporu, fotograf tespitleri, komsu parsel sikayetleri, jeolojik etut raporu ve idareye yapilan basvuru dilekceleri vardir. UyuÅŸmazlik, imar plani iptali, yapi ruhsati iptali, yikim karari, kazanilmis hak, idarenin hatali ruhsat vermesinin sonucÌ§lari, plan degisikliginin derdest insaata etkisi, hukuki guvenlik, olcululuk, savunma alinmadan yikim karari verilip verilemeyecegi ve yurutmenin durdurulmasi sartlari konularinda yogunlasmaktadir. Aranan emsal, Danistay\u0027in imar planÄ± ve ruhsat uyusmazliklarinda kazanilmis hak kabul ettigi ya da reddettigi durumlari, insaat seviyesinin onemini, ruhsatin acik hukuka aykirilik tasimasi halinde idarenin geri alma yetkisini, yikim kararinda usul ve gerekce zorunlulugunu, bilirkiÅŸi kesfi gerekliligini ve kamu yarari ile bireysel menfaat arasindaki dengeyi gostermelidir. Mahkeme, sadece yeni plana bakarak karar vermemeli; ruhsatin verildigi tarihteki mevzuati, davacinin iyi niyetini, insaat seviyesini, idarenin gecikmesini, hatanin davacidan kaynaklanip kaynaklanmadigini ve yikim yerine daha hafif bir idari cozum bulunup bulunmadigini tartismalidir. Ayrica dosyada delillerin elde edilis zamani, taraflarin onceki beyanlari, uzman raporlarinin birbirini hangi noktada dogruladigi, hangi noktada celistigi, mahkemenin eksik inceleme yapip yapmadigi, usul ekonomisi ile adil yargilanma dengesinin nasil kurulacagi ve karar gerekcesinin somut olgulara dayanip dayanmadigi da tartisilacaktir. Bu nedenle arama, sadece kanun maddesini degil olay zincirini, ispat sorununu, kusur veya sorumluluk paylasimini, delil degerini ve benzer dosyalarda ust mahkemenin hangi ayrimla bozma ya da onama verdigini birlikte yakalamalidir."
+    },
+    {
+        "id":  "branch-vergi-sahte-fatura-uzun",
+        "query":  "Vergi uzun metin sahte fatura KDV indirimi vergi ziya",
+        "source":  "all",
+        "expected":  {
+                         "domain":  "vergi",
+                         "birim":  "D3",
+                         "family":  "3. Daire"
+                     },
+        "mustConcepts":  [
+                             "sahte fatura",
+                             "kdv indirimi",
+                             "vergi ziya"
+                         ],
+        "forbiddenConcepts":  [
+                                  "hukuk dairesi",
+                                  "ceza dairesi",
+                                  "anayasa mahkemesi"
+                              ],
+        "longText":  "Davaci sirket hakkinda duzenlenen vergi inceleme raporunda, mal alimi yaptigi iki tedarikcinin sahte fatura duzenleyicisi oldugu, bu nedenle faturalara dayali KDV indiriminin reddedilmesi ve vergi ziya cezali tarhiyat yapilmasi gerektigi belirtilmistir. Sirket, mallarin gercekten teslim alindigini, banka yoluyla odeme yapildigini, sevk irsaliyeleri, depo giris kayitlari, kantar fisleri ve satis faturalarinin mevcut oldugunu, tedarikcinin vergi odevlerini yerine getirmemesinin kendisine yuklenemeyecegini ileri surmektedir. Vergi idaresi ise tedarikcilerin adreslerinde bulunmadigini, yoklama tutanaklarinda fiili faaliyetlerinin olmadigini, stok ve nakliye kapasitesinin yetersiz oldugunu, banka hareketlerinin ayni gun nakit cekimle kapatildigini ve faturalardaki mal hareketinin gercek olmadigini savunmaktadir. Dosyada vergi teknigi raporu, karsi inceleme tutanaklari, BA-BS formlari, e-fatura kayitlari, banka dekontlari, sevk irsaliyeleri, depo teslim belgeleri, ticari defterler, nakliye sozlesmeleri ve alici musterilere duzenlenen satis faturalarÄ± vardir. UyuÅŸmazlik, sahte fatura ile muhteviyati itibariyla yaniltici belge ayrimi, KDV indirimi icin gercek mal tesliminin ispatÄ±, vergi ziya cezasi, ispat yuku, vergi inceleme raporunun somut tespit icerip icermedigi, alt tedarikcinin olumsuzlugunun iyi niyetli aliciya etkisi, banka odemesinin tek basina yeterli olup olmadigi ve defter kayitlarinin delil degeri konularinda yogunlasmaktadir. Aranan emsal, Danistay\u0027in sahte fatura kaynakli KDV indirimi reddi ve cezali tarhiyat davalarinda hangi belgeleri yeterli gordugunu, vergi teknigi raporunun mukellefe teblig edilmemesinin savunma hakkina etkisini, somut mal hareketi kanitlari varsa tarhiyatin iptal edilip edilmeyecegini, ispat yukunun idare ve mukellef arasinda nasil dagildigini gostermelidir. Mahkeme, sadece tedarikcinin olumsuz siciline degil, davaci sirketin ticari akisi, stok uyumu, odeme sekli, nakliye belgeleri, alici satislari ve rapordaki somut tespitlerin tutarliligina bakarak gerekce kurmalidir. Ayrica dosyada delillerin elde edilis zamani, taraflarin onceki beyanlari, uzman raporlarinin birbirini hangi noktada dogruladigi, hangi noktada celistigi, mahkemenin eksik inceleme yapip yapmadigi, usul ekonomisi ile adil yargilanma dengesinin nasil kurulacagi ve karar gerekcesinin somut olgulara dayanip dayanmadigi da tartisilacaktir. Bu nedenle arama, sadece kanun maddesini degil olay zincirini, ispat sorununu, kusur veya sorumluluk paylasimini, delil degerini ve benzer dosyalarda ust mahkemenin hangi ayrimla bozma ya da onama verdigini birlikte yakalamalidir."
+    },
+    {
+        "id":  "branch-anayasa-makul-sure-uzun",
+        "query":  "Anayasa uzun metin bireysel basvuru makul sure hak ihlali",
+        "source":  "all",
+        "expected":  {
+                         "domain":  "anayasa",
+                         "family":  "Anayasa Mahkemesi"
+                     },
+        "mustConcepts":  [
+                             "bireysel basvuru",
+                             "makul sure",
+                             "hak ihlali"
+                         ],
+        "forbiddenConcepts":  [
+                                  "yargitay",
+                                  "danistay",
+                                  "vergi"
+                              ],
+        "longText":  "Basvurucu, is mahkemesinde actigi alacak ve ise iade baglantili davanin uzun yillar surmesi, dosyanin bozma ve direnme asamalarindan gecmesi, bilirkiÅŸi raporlarinin gec alinmasi, durusmalar arasinda uzun bosluklar bulunmasi ve nihai kararÄ±n kesinlesmesinden sonra dahi icra surecinin etkili ilerlememesi nedeniyle Anayasa Mahkemesine bireysel basvuru yapmistir. Basvurucu, yargilamanin toplam suresinin makul olmadigini, delillerin toplanmasinda idari ve yargisal gecikmeler yasandigini, mahkemenin dosyayi uzun sure islemsiz biraktigini, bu nedenle adil yargilanma hakki kapsamindaki makul sure guvencesinin ihlal edildigini ileri surmektedir. Bakanlik gorusunde dosyanin karmasik oldugu, taraf sayisinin fazla oldugu, bozma ilamlarinin sureyi uzattigi ve basvurucunun da bazi durusmalara mazeret sundugu belirtilmistir. Basvurucu ise davanin hukuken karmasik olmadigini, gecikmenin esas olarak mahkemenin is yukunden ve raporlarin zamaninda hazirlanmamasindan kaynaklandigini, kendisine atfedilecek davranisin toplam sureyi aciklamaya yetmedigini savunmaktadir. Dosyada dava dilekcesi, durusma tutanaklari, bilirkiÅŸi rapor tarihleri, bozma ilamlari, kesinlesme serhi, icra takibi belgeleri ve bireysel basvuru formu vardir. UyuÅŸmazlik, bireysel basvuruda kabul edilebilirlik, basvuru yollarinin tuketilmesi, otuz gunluk sure, makul sure incelemesinde dikkate alinacak baslangic ve bitis tarihleri, yargilamanin karmasikligi, basvurucunun davranisi, mahkemelerin tutumu, tazminat miktari ve yeniden yargilama gerekip gerekmedigi noktalarinda yogunlasmaktadir. Aranan emsal, Anayasa Mahkemesinin makul sure, adil yargilanma hakki, hak ihlali tespiti, manevi tazminat, basvuru yollarinin tuketilmesi ve uzun yargilama sikayetlerinde kullandigi kriterleri gostermelidir. Mahkeme ya da degerlendirme organi, sadece toplam yila bakmamalÄ±; davanin konusu, basvurucu icin onemi, dosyadaki islemsiz donemler, bilirkiÅŸi gecikmeleri, kanun yolu asamalari, taraf davranislari ve ihlalin giderim bicimini birlikte ele almalidir. Benzer bireysel basvuru kararlarinda hangi surelerin ihlal sayildigi ve hangi durumlarda kabul edilemezlik verildigi de aranmaktadir. Ayrica dosyada delillerin elde edilis zamani, taraflarin onceki beyanlari, uzman raporlarinin birbirini hangi noktada dogruladigi, hangi noktada celistigi, mahkemenin eksik inceleme yapip yapmadigi, usul ekonomisi ile adil yargilanma dengesinin nasil kurulacagi ve karar gerekcesinin somut olgulara dayanip dayanmadigi da tartisilacaktir. Bu nedenle arama, sadece kanun maddesini degil olay zincirini, ispat sorununu, kusur veya sorumluluk paylasimini, delil degerini ve benzer dosyalarda ust mahkemenin hangi ayrimla bozma ya da onama verdigini birlikte yakalamalidir."
+    }
+]

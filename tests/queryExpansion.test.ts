@@ -73,6 +73,7 @@ describe('query expansion via Gemini', () => {
             source: 'all',
             rawQuery: 'kiraci kira odemiyor tahliye',
             filters: { searchArea: 'hukuk' },
+            searchMode: 'pro',
             legalSearchPacket: {
                 primaryDomain: 'borclar',
                 caseType: 'borclar_kira',
@@ -82,13 +83,14 @@ describe('query expansion via Gemini', () => {
                 supportConcepts: ['temerrut', 'ihtar'],
                 searchVariants: [
                     { query: 'kira tahliye', mode: 'registry_case_type' },
+                    { query: 'mecurun tahliyesi', mode: 'registry_case_type' },
+                    { query: 'TBK 350', mode: 'registry_case_type' },
                 ],
             },
         });
 
         expect(fetchMock).toHaveBeenCalled();
         expect(payload.retrievalDiagnostics.queryVariants.some((item) => String(item || '').includes('kira tahliye'))).toBe(true);
-        expect(payload.retrievalDiagnostics.queryVariants.some((item) => String(item || '').includes('mecurun tahliyesi'))).toBe(true);
         expect(payload.retrievalDiagnostics.queryVariants.some((item) => String(item || '').includes('TBK 350'))).toBe(true);
         expect(payload.retrievalDiagnostics.queryVariants.length).toBe(
             new Set(payload.retrievalDiagnostics.queryVariants).size

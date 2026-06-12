@@ -1,9 +1,10 @@
 import { applyCors, getSafeErrorMessage } from '../../lib/api/cors.js';
+import { getAuthenticatedUserFromRequest } from '../../lib/api/generationQuota.js';
 import { AI_CONFIG } from '../../config.js';
 import { GEMINI_STABLE_FALLBACK_MODEL_NAME, getGeminiClient } from './_shared.js';
 import { getCurrentDateContext } from './current-date.js';
 
-const MODEL_NAME = GEMINI_STABLE_FALLBACK_MODEL_NAME || 'gemini-2.5-flash';
+const MODEL_NAME = GEMINI_STABLE_FALLBACK_MODEL_NAME || 'gemini-2.5-pro';
 const SEARCH_TIMEOUT_MS = Number(process.env.GEMINI_WEB_SEARCH_TIMEOUT_MS || 45000);
 const SEARCH_MAX_RETRIES = Math.max(1, Number(process.env.GEMINI_WEB_SEARCH_MAX_RETRIES || AI_CONFIG.MAX_RETRIES || 3));
 const INITIAL_RETRY_DELAY_MS = Math.max(250, Number(process.env.GEMINI_WEB_SEARCH_RETRY_DELAY_MS || AI_CONFIG.INITIAL_RETRY_DELAY_MS || 1000));
@@ -172,6 +173,7 @@ export default async function handler(req, res) {
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
     try {
+        await getAuthenticatedUserFromRequest(req);
         const keywords = normalizeSearchTerms({
             rawKeywords: req?.body?.keywords,
             rawQuery: req?.body?.query,
@@ -245,6 +247,12 @@ export default async function handler(req, res) {
         });
     } catch (error) {
         console.error('Web Search Error:', error);
+        const status = Number(error?.status) || 0;
+        if (status >= 400 && status < 500) {
+            return res.status(status).json({
+                error: getSafeErrorMessage(error, 'Web search API error'),
+            });
+        }
         return res.status(200).json({
             text: 'Web aramasi su anda kullanilamiyor. Soru genel hukuki cercevede yanitlanmalidir.',
             groundingMetadata: null,

@@ -1,5 +1,3 @@
-import handler from '../backend/legal/search-decisions.js';
-
 const decodePayload = (encoded = '') => {
   const jsonText = Buffer.from(String(encoded || ''), 'base64').toString('utf8');
   return JSON.parse(jsonText);
@@ -25,9 +23,13 @@ const main = async () => {
   const originalConsoleLog = console.log;
   const originalConsoleWarn = console.warn;
   const originalConsoleInfo = console.info;
+  const originalConsoleError = console.error;
   console.log = () => {};
   console.warn = () => {};
   console.info = () => {};
+  console.error = () => {};
+
+  const { default: handler } = await import('../backend/legal/search-decisions.js');
 
   const encoded = process.argv[2] || '';
   const testCase = decodePayload(encoded);
@@ -79,6 +81,7 @@ const main = async () => {
   console.log = originalConsoleLog;
   console.warn = originalConsoleWarn;
   console.info = originalConsoleInfo;
+  console.error = originalConsoleError;
 };
 
 main().catch((error) => {

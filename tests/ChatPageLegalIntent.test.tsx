@@ -35,6 +35,18 @@ vi.mock('../components/ChatView', () => ({
             <button type="button" onClick={() => onSendMessage('normal sohbet mesaji')}>
                 Send Normal
             </button>
+            <button
+                type="button"
+                onClick={() => onSendMessage(
+                    'Bu belgeleri analiz et. Emsal karar ara; manuel daire filtresi kullanmadan semantik arama yap.',
+                    [
+                        new File(['pdf-a'], 'gerekceli-karar.pdf', { type: 'application/pdf' }),
+                        new File(['pdf-b'], 'dilekce-taslak.pdf', { type: 'application/pdf' }),
+                    ]
+                )}
+            >
+                Send Files Legal
+            </button>
             {messages.map((message, index) => (
                 <div key={`${message.role}-${index}`}>{message.text}</div>
             ))}
@@ -75,10 +87,13 @@ vi.mock('../src/hooks/useLegalSearch', () => ({
 }));
 
 vi.mock('../src/utils/legalSearch', () => ({
+    buildHybridSearchVariants: vi.fn((query: string) => [query]),
+    inferUserRoleFromLegalSearchText: vi.fn(() => 'Sanık'),
     buildLegalSearchInputs: vi.fn((payload: any) => ({
         keyword: Array.isArray(payload.queryInput) ? payload.queryInput.join(' ') : String(payload.queryInput || ''),
         rawQuery: Array.isArray(payload.queryInput) ? payload.queryInput.join(' ') : String(payload.queryInput || ''),
         legalSearchPacket: payload.legalSearchPacket || null,
+        userRole: payload.userRole,
     })),
     normalizeLegalSearchResults: vi.fn((payload: any) => payload || []),
     searchLegalDecisionsDetailed: chatPageMocks.searchLegalDecisionsDetailed,
@@ -138,6 +153,7 @@ describe('ChatPage legal intent parity', () => {
         await waitFor(() => {
             expect(chatPageMocks.searchLegalFromIntent).toHaveBeenCalledWith(expect.objectContaining({
                 text: 'emsal ara kira temerrut tahliye',
+                skipAnalysis: true,
             }));
         });
 
@@ -145,6 +161,41 @@ describe('ChatPage legal intent parity', () => {
         await waitFor(() => {
             expect(screen.getByText(/legal_research_batch/)).toBeInTheDocument();
             expect(screen.getByText(/Yargitay 3\. Hukuk Dairesi Karari/)).toBeInTheDocument();
+        });
+    }, 10000);
+
+    it('renders the chat guide cards with Turkish copy', () => {
+        render(
+            <MemoryRouter>
+                <ChatPage />
+            </MemoryRouter>
+        );
+
+        expect(screen.getByText('Kısa Kullanım Rehberi')).toBeInTheDocument();
+        expect(screen.getByText('Konuyu Kısa Anlatın')).toBeInTheDocument();
+        expect(screen.getByText('Ne İstediğinizi Net Söyleyin')).toBeInTheDocument();
+        expect(screen.getByText('Belge Yükleyebilirsiniz')).toBeInTheDocument();
+        expect(screen.getByText('Dilekçe Öncesi Hazırlık İçin Uygun')).toBeInTheDocument();
+    });
+
+    it('shows an explicit no-result message instead of staying silent for legal intent', async () => {
+        chatPageMocks.searchLegalFromIntent.mockResolvedValueOnce([]);
+
+        render(
+            <MemoryRouter>
+                <ChatPage />
+            </MemoryRouter>
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: /send legal/i }));
+
+        await waitFor(() => {
+            expect(chatPageMocks.searchLegalFromIntent).toHaveBeenCalled();
+        });
+
+        expect(chatPageMocks.streamChatResponse).not.toHaveBeenCalled();
+        await waitFor(() => {
+            expect(screen.getByText(/Emsal karar aramasinda sonuc bulunamadi/)).toBeInTheDocument();
         });
     }, 10000);
 
@@ -162,4 +213,58 @@ describe('ChatPage legal intent parity', () => {
         });
         expect(chatPageMocks.searchLegalFromIntent).not.toHaveBeenCalled();
     });
+
+    it('analyzes all uploaded files and still runs legal search for combined legal intent', async () => {
+        chatPageMocks.analyzeDocuments.mockResolvedValue({
+            summary: 'Volkan Polat dosya ozeti ve istinaf nedenleri. TCK 188/3 ile TCK 191 ayrimi, TCK 43/1 zincirleme suc, eksik inceleme ve ticaret kasti tartisilmalidir.',
+            legalSearchPacket: null,
+        });
+        chatPageMocks.searchLegalDecisionsDetailed.mockResolvedValue({
+            normalizedResults: [
+                {
+                    title: 'Ceza Genel Kurulu Karari',
+                    daire: 'Ceza Genel Kurulu',
+                    esasNo: '2012/294',
+                    kararNo: '2012/253',
+                    tarih: '26.06.2012',
+                    documentId: 'doc-cgk',
+                    documentUrl: 'https://example.com/cgk',
+                },
+            ],
+        });
+
+        render(
+            <MemoryRouter>
+                <ChatPage />
+            </MemoryRouter>
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: /send files legal/i }));
+
+        await waitFor(() => {
+            expect(chatPageMocks.analyzeDocuments).toHaveBeenCalled();
+        });
+
+        const uploadedFiles = chatPageMocks.analyzeDocuments.mock.calls[0][0];
+        expect(uploadedFiles).toHaveLength(2);
+
+        await waitFor(() => {
+            expect(chatPageMocks.searchLegalDecisionsDetailed).toHaveBeenCalled();
+        });
+        expect(chatPageMocks.searchLegalDecisionsDetailed).toHaveBeenCalledWith(expect.objectContaining({
+            rawQuery: expect.stringContaining('Volkan Polat dosya ozeti'),
+            userRole: 'Sanık',
+        }));
+        expect(chatPageMocks.searchLegalDecisionsDetailed).toHaveBeenCalledWith(expect.objectContaining({
+            rawQuery: expect.stringContaining('TCK 191'),
+        }));
+        expect(chatPageMocks.searchLegalDecisionsDetailed).toHaveBeenCalledWith(expect.objectContaining({
+            rawQuery: expect.stringContaining('TCK 43/1'),
+        }));
+        expect(chatPageMocks.searchLegalFromIntent).not.toHaveBeenCalled();
+        expect(chatPageMocks.streamChatResponse).toHaveBeenCalled();
+        await waitFor(() => {
+            expect(screen.getByText(/Ceza Genel Kurulu Karari/)).toBeInTheDocument();
+        });
+    }, 10000);
 });

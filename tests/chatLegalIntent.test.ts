@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
     buildLegalResearchBatchMessage,
     detectLegalSearchIntent,
+    detectWebSearchIntent,
+    hasLegalSearchOptOutIntent,
     parseLegalResearchBatchMessage,
 } from '../src/lib/legal/chatLegalIntent';
 
@@ -13,6 +15,29 @@ describe('chat legal intent', () => {
         expect(detectLegalSearchIntent('karar bul')).toBe(true);
         expect(detectLegalSearchIntent('Yargıtay karar')).toBe(true);
         expect(detectLegalSearchIntent('normal sohbet metni')).toBe(false);
+    });
+
+    it('honors explicit web-only opt-out over legal search words', () => {
+        const message = 'Sadece web aramasi yap. Emsal karar aramasi yapma, yalnizca internet kaynakli guncel bilgi topla.';
+
+        expect(detectWebSearchIntent(message)).toBe(true);
+        expect(hasLegalSearchOptOutIntent(message)).toBe(true);
+        expect(detectLegalSearchIntent(message)).toBe(false);
+    });
+
+    it('does not treat negated precedent search commands as legal intent', () => {
+        expect(detectLegalSearchIntent('emsal karar aramasi yapma')).toBe(false);
+        expect(detectLegalSearchIntent('Yargitay kararlarini arama, sadece webden bak')).toBe(false);
+    });
+
+    it('does not treat positive semantic search wording as legal opt-out', () => {
+        const message = [
+            'Bu belgeleri birlikte analiz et.',
+            'Emsal karar ara; manuel daire kurul filtresi kullanmadan semantik arama yap.',
+        ].join(' ');
+
+        expect(hasLegalSearchOptOutIntent(message)).toBe(false);
+        expect(detectLegalSearchIntent(message)).toBe(true);
     });
 
     it('formats a legal research batch message with card-like result blocks', () => {

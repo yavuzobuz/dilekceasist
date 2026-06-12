@@ -1,6 +1,88 @@
 import { getGeminiClient, GEMINI_MODEL_NAME } from './_shared.js';
+import {
+    applyPrecedentApplicabilityScoring,
+    inferFavorabilityTarget,
+    normalizeFavorabilityTargetFromText,
+} from '../../lib/legal/legal-precedent-scoring.js';
 
 const EVALUATION_TIMEOUT_MS = 15000;
+
+const normalizeEvaluatorRole = (userRole = '', caseContext = '') => {
+    const direct = normalizeFavorabilityTargetFromText(userRole);
+    if (direct !== 'neutral') return direct;
+    return normalizeFavorabilityTargetFromText(caseContext);
+};
+
+const mapTargetToGroup = (target = 'neutral', resultUse = 'risk_or_mixed') => {
+    if (target === 'claimant') {
+        return resultUse === 'supporting' ? 'davaci_lehine' : (resultUse === 'counter_precedent' ? 'davali_lehine' : 'notr');
+    }
+    if (target === 'respondent' || target === 'defense') {
+        return resultUse === 'supporting' ? 'davali_lehine' : (resultUse === 'counter_precedent' ? 'davaci_lehine' : 'notr');
+    }
+    return 'notr';
+};
+
+export const buildDeterministicPrecedentEvaluation = ({
+    decisions = [],
+    caseContext = '',
+    userRole = 'notr',
+    topN = 10,
+    error = null,
+} = {}) => {
+    const candidates = (Array.isArray(decisions) ? decisions : []).slice(0, topN);
+    const roleTarget = normalizeEvaluatorRole(userRole, caseContext);
+    const evaluated = candidates.map((decision) => {
+        const target = roleTarget !== 'neutral'
+            ? roleTarget
+            : inferFavorabilityTarget({
+                rawText: caseContext,
+                result: decision,
+                primaryDomain: decision?.primaryDomain || '',
+                userRole,
+            });
+        const scoring = applyPrecedentApplicabilityScoring({
+            result: decision,
+            contentFitScore: decision?.contentFitScore ?? decision?.candidateScore ?? decision?.relevanceScore ?? 50,
+            rawText: caseContext,
+            primaryDomain: decision?.primaryDomain || '',
+            userRole,
+        });
+        const category = mapTargetToGroup(target, scoring.resultUse);
+        return {
+            ...decision,
+            ...scoring,
+            _evaluation: {
+                category,
+                relevanceScore: scoring.relevanceScore,
+                summary: scoring.resultUse === 'supporting'
+                    ? 'Taraf yonu ve olay uyumu destekleyici gorunuyor.'
+                    : (scoring.resultUse === 'counter_precedent'
+                        ? 'Taraf yonu bakimindan karsi emsal olarak isaretlendi.'
+                        : 'Taraf yonu net olmadigi icin notr siniflandi.'),
+            },
+        };
+    });
+    const groups = {
+        davaci_lehine: evaluated.filter((decision) => decision._evaluation.category === 'davaci_lehine')
+            .sort((a, b) => b._evaluation.relevanceScore - a._evaluation.relevanceScore),
+        davali_lehine: evaluated.filter((decision) => decision._evaluation.category === 'davali_lehine')
+            .sort((a, b) => b._evaluation.relevanceScore - a._evaluation.relevanceScore),
+        notr: evaluated.filter((decision) => decision._evaluation.category === 'notr')
+            .sort((a, b) => b._evaluation.relevanceScore - a._evaluation.relevanceScore),
+    };
+
+    return {
+        evaluated,
+        groups,
+        _metadata: {
+            totalInput: Array.isArray(decisions) ? decisions.length : 0,
+            totalEvaluated: evaluated.length,
+            error,
+            deterministicFallback: Boolean(error),
+        },
+    };
+};
 
 /**
  * Kararları batch olarak değerlendirip sınıflandırır.
@@ -43,9 +125,17 @@ export async function evaluatePrecedents({
         notr: 'Tarafsız araştırmacı',
     }[userRole] || 'Tarafsız araştırmacı';
 
+    const normalizedRoleTarget = normalizeEvaluatorRole(userRole, caseContext);
+    const normalizedRoleLabel = {
+        claimant: 'Davaci veya sikayetci taraf',
+        respondent: 'Davali veya borclu taraf',
+        defense: 'Sanik, supheli veya savunma tarafi',
+        neutral: 'Tarafsiz arastirmaci',
+    }[normalizedRoleTarget] || 'Tarafsiz arastirmaci';
+
     const systemPrompt = `Sen kidemli bir hukuk arastirmacisisin.
 Sana bir hukuki olay ozeti ve ${candidates.length} adet Yargitay/Danistay karari verilecek.
-Kullanicinin rolu: ${roleLabel}
+Kullanicinin rolu: ${normalizedRoleLabel}
 
 Her bir karari asagidaki JSON formatinda degerlendirip siniflandir:
 {
@@ -129,21 +219,12 @@ ${decisionSummaries}`;
         };
     } catch (error) {
         console.warn(`[Precedent Evaluator] Batch evaluation failed: ${error.message}`);
-        return {
-            evaluated: candidates.map((d) => ({
-                ...d,
-                _evaluation: { category: 'notr', relevanceScore: 0, summary: 'Degerlendirme basarisiz' },
-            })),
-            groups: {
-                davaci_lehine: [],
-                davali_lehine: [],
-                notr: candidates,
-            },
-            _metadata: {
-                totalInput: decisions.length,
-                totalEvaluated: candidates.length,
-                error: error.message,
-            },
-        };
+        return buildDeterministicPrecedentEvaluation({
+            decisions: candidates,
+            caseContext,
+            userRole,
+            topN,
+            error: error.message,
+        });
     }
 }

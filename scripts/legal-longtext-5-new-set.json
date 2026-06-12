@@ -1,0 +1,57 @@
+[
+  {
+    "id": "new-long-is-performans-ise-iade",
+    "query": "Uzun metin ise iade performans dusuklugu gecersiz fesih",
+    "longText": "Davaci isci uzun suredir ayni isyerinde calismaktadir. Isveren, performans dusuklugu gerekcesiyle is sozlesmesini feshetmistir. Dosyada performans kriterlerinin objektif belirlenmedigi, isciye hedeflerin yazili bildirilmedigi, performans iyilestirme sureci uygulanmadigi ve savunma alinmadan fesih yapildigi ileri surulmektedir. Davaci, feshin gecersiz oldugunu, ise iade kosullarinin olustugunu ve is guvencesi hukumlerinin uygulanmasi gerektigini belirtmektedir. Aranan emsal, performans dusuklugu, savunma alinmadan fesih, gecersiz fesih ve ise iade kavramlarini birlikte degerlendiren Yargitay kararidir.",
+    "source": "all",
+    "filters": { "searchArea": "auto" },
+    "legalSearchPacket": { "queryMode": "long_fact" },
+    "expected": { "domain": "is_hukuku" },
+    "mustConcepts": ["ise iade", "gecersiz fesih", "performans dusuklugu"],
+    "forbiddenConcepts": ["ceza dairesi", "danistay", "vergi"]
+  },
+  {
+    "id": "new-long-aile-6284-tedbir-ihlali",
+    "query": "Uzun metin 6284 uzaklastirma tedbir ihlali zorlama hapsi",
+    "longText": "Basvuran es, aile ici siddet ve tehdit nedeniyle 6284 sayili Kanun kapsaminda koruyucu ve onleyici tedbir talep etmistir. Mahkemece verilen uzaklastirma tedbirine ragmen karsi tarafin ortak konuta yaklastigi, telefonla rahatsiz ettigi ve tedbir ihlali yaptigi ileri surulmektedir. Dosyada zorlama hapsi uygulanip uygulanmayacagi, siddet magdurunun korunmasi, ortak konut ve iletisim yasagi tedbirleri tartisilmaktadir. Aranan emsal, 6284, uzaklastirma tedbiri, tedbir ihlali ve zorlama hapsi kavramlarini birlikte tasiyan aile hukuku kararidir.",
+    "source": "all",
+    "filters": { "searchArea": "auto" },
+    "legalSearchPacket": { "queryMode": "long_fact" },
+    "expected": { "domain": "aile" },
+    "mustConcepts": ["6284", "uzaklastirma", "zorlama hapsi"],
+    "forbiddenConcepts": ["ceza dairesi", "danistay", "vergi"]
+  },
+  {
+    "id": "new-long-vergi-sahte-fatura-kdv",
+    "query": "Uzun metin sahte fatura KDV indirimi vergi ziyai",
+    "longText": "Sirket hakkinda vergi inceleme raporu duzenlenmis, sahte fatura kullandigi iddiasiyla KDV indirimi reddedilmis ve vergi ziyai cezali tarhiyat yapilmistir. Mukellef, faturalara konu mal ve hizmetlerin gercek oldugunu, odemelerin banka kayitlariyla yapildigini, sevk irsaliyeleri ve ticari defterlerin islemleri destekledigini savunmaktadir. Vergi idaresi ise belge duzenleyen firma hakkindaki olumsuz tespitlere dayanarak indirimin kabul edilemeyecegini ileri surmektedir. Aranan emsal, sahte fatura, KDV indirimi, vergi ziyai cezasi, ispat yuku ve tarhiyatin iptali kavramlarini birlikte degerlendiren vergi karari olmalidir.",
+    "source": "all",
+    "filters": { "searchArea": "auto" },
+    "legalSearchPacket": { "queryMode": "long_fact" },
+    "expected": { "domain": "vergi" },
+    "mustConcepts": ["sahte fatura", "kdv indirimi", "vergi ziyai"],
+    "forbiddenConcepts": ["ceza dairesi", "hukuk dairesi", "tapu"]
+  },
+  {
+    "id": "new-long-idare-ihale-asiri-dusuk",
+    "query": "Uzun metin kamu ihalesi asiri dusuk teklif aciklama",
+    "longText": "Kamu ihalesinde ekonomik acidan en avantajli teklif sahibi istekli hakkinda asiri dusuk teklif sorgulamasi yapilmistir. Idare, sunulan aciklamalarin teknik sartname, maliyet bilesenleri ve fiyat tevsik belgeleri bakimindan yeterli olmadigini belirterek teklifi degerlendirme disi birakmistir. Istekli ise asiri dusuk teklif aciklamasinin mevzuata uygun oldugunu, onemli teklif bilesenlerinin ayrintili aciklandigini ve ihale kararinin iptali gerektigini savunmaktadir. Aranan emsal, kamu ihalesi, asiri dusuk teklif, teklif aciklamasi ve ihale kararinin iptali kavramlarini birlikte iceren idari yargi kararidir.",
+    "source": "all",
+    "filters": { "searchArea": "auto" },
+    "legalSearchPacket": { "queryMode": "long_fact" },
+    "expected": { "domain": "idare" },
+    "mustConcepts": ["kamu ihalesi", "asiri dusuk teklif", "ihale kararinin iptali"],
+    "forbiddenConcepts": ["ceza dairesi", "hukuk dairesi", "tapu"]
+  },
+  {
+    "id": "new-long-tuketici-ayipli-arac",
+    "query": "Uzun metin ayipli arac gizli ayip bedel iadesi",
+    "longText": "Tuketici, sifir kilometre olarak satin aldigi aracta kisa sure sonra motor arizasi, boya kusuru ve elektronik sistem hatalari ortaya ciktigini ileri surmektedir. Servis kayitlarinda arizanin tekrarlandigi, onarimlara ragmen sorunun giderilemedigi ve ayibin gizli ayip niteliginde oldugu savunulmaktadir. Satici, aracin kullanici hatasi nedeniyle bozuldugunu iddia etmektedir. Tuketici, secimlik haklarini kullanarak sozlesmeden donme, bedel iadesi veya ayipsiz misli ile degisim istemektedir. Aranan emsal, ayipli arac, gizli ayip, secimlik haklar ve bedel iadesi kavramlarini birlikte degerlendiren tuketici karari olmalidir.",
+    "source": "all",
+    "filters": { "searchArea": "auto" },
+    "legalSearchPacket": { "queryMode": "long_fact" },
+    "expected": { "domain": "tuketici" },
+    "mustConcepts": ["ayipli arac", "gizli ayip", "bedel iadesi"],
+    "forbiddenConcepts": ["ceza dairesi", "danistay", "muris muvazaasi"]
+  }
+]

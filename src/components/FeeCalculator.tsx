@@ -13,6 +13,7 @@ import {
     Users,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import { buildJsonAuthHeaders } from '../utils/authHeaders';
 import {
     HARCLAR_2026,
     AVUKATLIK_UCRET_2026,
@@ -425,7 +426,7 @@ export const FeeCalculator: React.FC = () => {
         try {
             const response = await fetch('/api/gemini/web-search', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: await buildJsonAuthHeaders(),
                 body: JSON.stringify({
                     query: '2026 yargı harçları bilirkişi asgari ücret gider avansı tanıklık ücreti resmi gazete',
                     maxResults: 5

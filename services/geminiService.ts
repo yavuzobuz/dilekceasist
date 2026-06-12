@@ -1,8 +1,9 @@
 import { type ChatMessage, type GeneratePetitionParams, UploadedFile, WebSearchResult, AnalysisData, UserRole, CaseDetails, ChatContext, LawyerInfo, ContactInfo, TemporaryEncryptedFileRef } from '../types';
 import type { DetailedAnalysis, LegalSearchPacket, PrecedentSearchPlan, WebSearchPlan } from '../types';
 import { buildJsonAuthHeaders } from '../src/utils/authHeaders';
+import { buildApiUrl } from '../src/utils/apiBaseUrl';
 
-const API_BASE_URL = '/api/gemini';
+const geminiApiUrl = (path: string): string => buildApiUrl(`/api/gemini${path}`);
 const MAX_CHAT_API_BODY_BYTES = 30 * 1024 * 1024;
 const MAX_ANALYZE_API_BODY_BYTES = 80 * 1024 * 1024;
 
@@ -41,6 +42,19 @@ async function handleResponse(response: Response) {
         throw new Error(fallbackMessage);
     }
     return response.json();
+}
+
+async function readResponseTextCompat(response: Response): Promise<string> {
+    if (typeof response.text === 'function') {
+        return response.text();
+    }
+
+    if (typeof response.json === 'function') {
+        const parsed = await response.json();
+        return typeof parsed === 'string' ? parsed : JSON.stringify(parsed || {});
+    }
+
+    return '';
 }
 
 function stringifyPayloadWithLimit(payload: unknown, contextLabel: string, maxBytes = MAX_CHAT_API_BODY_BYTES): string {
@@ -1500,7 +1514,7 @@ export async function analyzeDocuments(
         userRole
     };
 
-    const response = await fetch(`${API_BASE_URL}/analyze`, {
+    const response = await fetch(geminiApiUrl('/analyze'), {
         method: 'POST',
         headers: await buildJsonHeaders(),
         body: stringifyPayloadWithLimit(payload, 'Analiz', MAX_ANALYZE_API_BODY_BYTES)
@@ -1516,7 +1530,7 @@ export async function analyzeDocuments(
         }
 
         try {
-            rawError = await response.text();
+            rawError = await readResponseTextCompat(response);
             const parsed = JSON.parse(rawError);
             throw new Error(parsed?.error || parsed?.details || fallbackMessage);
         } catch (e) {
@@ -1610,7 +1624,7 @@ export async function analyzeDocuments(
 async function readAnalyzeStream(response: Response): Promise<string> {
     // If no body (edge case), try to read as plain text/JSON
     if (!response.body) {
-        const text = await response.text();
+        const text = await readResponseTextCompat(response);
         try {
             const parsed = JSON.parse(text);
             return typeof parsed?.text === 'string' ? parsed.text : text;
@@ -1706,7 +1720,7 @@ async function readAnalyzeStream(response: Response): Promise<string> {
 }
 
 export async function generateSearchKeywords(analysisText: string, userRole: UserRole): Promise<string[]> {
-    const data = await handleResponse(await fetch(`${API_BASE_URL}/keywords`, {
+    const data = await handleResponse(await fetch(geminiApiUrl('/keywords'), {
         method: 'POST',
         headers: await buildJsonHeaders(),
         body: JSON.stringify({ analysisText, userRole })
@@ -1730,7 +1744,7 @@ export async function generateSearchKeywords(analysisText: string, userRole: Use
 }
 
 export async function performWebSearch(keywords: string[]): Promise<WebSearchResult> {
-    const data = await handleResponse(await fetch(`${API_BASE_URL}/web-search`, {
+    const data = await handleResponse(await fetch(geminiApiUrl('/web-search'), {
         method: 'POST',
         headers: await buildJsonHeaders(),
         body: JSON.stringify({ keywords })
@@ -1748,7 +1762,7 @@ export async function performWebSearch(keywords: string[]): Promise<WebSearchRes
 export async function generatePetition(
     params: GeneratePetitionParams
 ): Promise<string> {
-    const data = await handleResponse(await fetch(`${API_BASE_URL}/generate-petition`, {
+    const data = await handleResponse(await fetch(geminiApiUrl('/generate-petition'), {
         method: 'POST',
         headers: await buildJsonHeaders(),
         body: JSON.stringify(params)
@@ -1767,7 +1781,7 @@ export async function* streamChatResponse(
         const compactChatHistory = Array.isArray(chatHistory)
             ? chatHistory.map(({ files: _files, ...message }) => message)
             : [];
-        const response = await fetch(`${API_BASE_URL}/chat`, {
+        const response = await fetch(geminiApiUrl('/chat'), {
             method: 'POST',
             headers: await buildJsonHeaders(),
             body: stringifyPayloadWithLimit({ chatHistory: compactChatHistory, analysisSummary, context, files }, 'Sohbet')
@@ -1822,7 +1836,7 @@ export async function* streamChatResponse(
 }
 
 export async function rewriteText(textToRewrite: string): Promise<string> {
-    const data = await handleResponse(await fetch(`${API_BASE_URL}/rewrite`, {
+    const data = await handleResponse(await fetch(geminiApiUrl('/rewrite'), {
         method: 'POST',
         headers: await buildJsonHeaders(),
         body: JSON.stringify({ textToRewrite })
@@ -1833,7 +1847,7 @@ export async function rewriteText(textToRewrite: string): Promise<string> {
 export async function reviewPetition(
     params: GeneratePetitionParams & { currentPetition: string }
 ): Promise<string> {
-    const data = await handleResponse(await fetch(`${API_BASE_URL}/review`, {
+    const data = await handleResponse(await fetch(geminiApiUrl('/review'), {
         method: 'POST',
         headers: await buildJsonHeaders(),
         body: JSON.stringify(params)

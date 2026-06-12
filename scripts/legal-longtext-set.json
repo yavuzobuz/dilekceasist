@@ -1,0 +1,41 @@
+[
+  {
+    "id": "long-ceza-uyusturucu-savunma",
+    "query": "Uzun metin ceza uyusturucu savunma",
+    "longText": "Muvekkil hakkinda uyusturucu madde ticareti sucu nedeniyle kamu davasi acilmistir. Kolluk fezlekesinde evde yapilan aramada bir miktar uyusturucu madde, hassas terazi oldugu ileri surulen mutfak terazisi ve bos posetler bulundugu yazilmistir. Ancak arama tutanaginda fiziki takip yapildigina dair somut gozlem yoktur. Kullanici oldugu soylenen kisilerin beyanlari celiskilidir; bir kismi muvekkilden madde satin almadigini, sadece ayni ortamda bulundugunu soylemistir. Ele gecen maddenin miktari kisisel kullanim siniri ve TCK 191 kapsaminda degerlendirilebilecek niteliktedir. Savunma, TCK 188 yonunden ticaret kastinin kesin ve somut delillerle ispatlanamadigini, kullanmak icin bulundurma ayriminin yapilmasi gerektigini, supheden sanik yararlanir ilkesiyle beraat ya da bozma emsali aranmasini istemektedir.",
+    "source": "all",
+    "filters": { "searchArea": "auto" },
+    "legalSearchPacket": {
+      "queryMode": "long_fact"
+    },
+    "expected": { "domain": "ceza", "birim": "C10", "family": "10. Ceza Dairesi" },
+    "mustConcepts": ["uyusturucu", "ticaret kasti", "kullanmak icin bulundurma"],
+    "forbiddenConcepts": ["hukuk dairesi", "danistay", "vergi"]
+  },
+  {
+    "id": "long-is-kazasi-sgk-rucu",
+    "query": "Uzun metin is kazasi SGK rucu",
+    "longText": "Isyerinde calisan sigortali isci pres makinesinde calisirken is kazasi gecirmis, surekli is goremezlik geliri baglanmistir. SGK, 5510 sayili Kanun'un 21. maddesi kapsaminda isverene rucu alacagi davasi acmistir. Dosyada is guvenligi egitimi, risk degerlendirmesi, makine koruyucu ekipmani, isverenin kusur orani ve sigortalinin miterafik kusuru tartisilmaktadir. Isveren, kazanin tamamen isci kusurundan kaynaklandigini savunmakta; SGK ise is sagligi ve guvenligi onlemlerinin alinmadigini, kusur raporunun isveren aleyhine oldugunu ve baglanan gelirin pesin sermaye degeri uzerinden rucuen tahsil edilmesi gerektigini ileri surmektedir. Aranan emsal, is kazasi, SGK rucu, kusur orani ve 5510/21 birlikte gecen Yargitay kararidir.",
+    "source": "all",
+    "filters": { "searchArea": "auto" },
+    "legalSearchPacket": {
+      "queryMode": "long_fact"
+    },
+    "expected": { "domain": "is_hukuku", "birim": "H10", "family": "10. Hukuk Dairesi" },
+    "mustConcepts": ["is kazasi", "sgk", "rucu"],
+    "forbiddenConcepts": ["fazla mesai", "ceza dairesi", "danistay"]
+  },
+  {
+    "id": "long-borclar-arsa-payi-insaat",
+    "query": "Uzun metin arsa payi insaat uyusmazligi",
+    "longText": "Arsa sahibi ile yuklenici arasinda arsa payi karsiligi insaat sozlesmesi yapilmistir. Yuklenici, insaati sozlesmede belirlenen surede tamamlamamis, bagimsiz bolumleri eksik ve ayipli teslim etmis, ortak alanlarda ciddi imalat eksikleri birakmistir. Arsa sahibi, gec teslim nedeniyle kira kaybi ve gecikme tazminati talep etmekte; ayrica ayipli is ve eksik ifa bedelinin tahsilini istemektedir. Yuklenici ise gecikmenin belediye ruhsati, proje tadilati ve arsa sahibinin tapu devrine iliskin davranislarindan kaynaklandigini savunmaktadir. Aranan emsal, arsa payi karsiligi insaat sozlesmesi, yuklenicinin temerrudu, ayipli is, eksik ifa ve gecikme tazminati kavramlarini birlikte degerlendiren Yargitay kararidir.",
+    "source": "all",
+    "filters": { "searchArea": "auto" },
+    "legalSearchPacket": {
+      "queryMode": "long_fact"
+    },
+    "expected": { "domain": "borclar", "birim": "H6", "family": "6. Hukuk Dairesi" },
+    "mustConcepts": ["arsa payi karsiligi insaat", "ayipli is", "gecikme tazminati"],
+    "forbiddenConcepts": ["ceza dairesi", "danistay", "muris muvazaasi"]
+  }
+]

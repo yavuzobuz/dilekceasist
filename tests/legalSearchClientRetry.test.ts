@@ -2,6 +2,7 @@
 // @ts-nocheck
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { searchLegalDecisionsDetailed } from '../src/utils/legalSearch';
+import { UserRole } from '../types';
 
 const createJsonResponse = (payload: any, status = 200) =>
     new Response(JSON.stringify(payload), {
@@ -90,5 +91,21 @@ describe('legal search client retries', () => {
         expect(firstResult.normalizedResults).toHaveLength(1);
         expect(secondResult.normalizedResults).toHaveLength(1);
         expect(firstResult.normalizedResults[0]?.title).toBe(secondResult.normalizedResults[0]?.title);
+    });
+
+    it('sends userRole in the search payload for party-aware backend scoring', async () => {
+        const fetchMock = vi.fn().mockResolvedValue(createJsonResponse({ results: [] }));
+        vi.stubGlobal('fetch', fetchMock);
+
+        await searchLegalDecisionsDetailed({
+            source: 'all',
+            keyword: 'uyusturucu madde ticareti',
+            rawQuery: 'Sanik lehine TCK 188 yerine TCK 191 uygulanmasi gerektigi araniyor.',
+            userRole: UserRole.Sanik,
+        });
+
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body || '{}'));
+        expect(body.userRole).toBe(UserRole.Sanik);
     });
 });

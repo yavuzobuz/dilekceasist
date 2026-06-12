@@ -375,6 +375,16 @@ export interface UploadedFile {
   data: string; // base64 encoded string
 }
 
+export interface TemporaryEncryptedFileRef {
+  name?: string;
+  mimeType: string;
+  size: number;
+  encryptedSize?: number;
+  objectPath: string;
+  key: string; // base64 encoded AES-GCM raw key, kept in request memory only
+  iv: string; // base64 encoded AES-GCM IV
+}
+
 export interface WebSearchResult {
   summary: string;
   sources: GroundingSource[];
@@ -393,6 +403,16 @@ export interface LegalSearchResult {
   documentId?: string;
   snippet?: string;
   relevanceScore?: number; // 0-100 relevance score
+  contentFitScore?: number;
+  factPatternFitScore?: number;
+  factPatternHitCount?: number;
+  factPatternHits?: string[];
+  favorableApplicabilityScore?: number;
+  precedentDirection?: 'lehe' | 'aleyhe' | 'karma' | 'notr' | string;
+  favorabilityTarget?: 'defense' | 'claimant' | 'respondent' | 'neutral' | string;
+  resultUse?: 'supporting' | 'counter_precedent' | 'risk_or_mixed' | string;
+  favorableSignals?: string[];
+  adverseSignals?: string[];
   similarityScore?: number;
   semanticQuery?: string;
   initialKeyword?: string;
@@ -408,6 +428,14 @@ export interface LegalSearchResult {
   selectionReason?: string;
   sourceUsed?: string;
   retrievalStage?: 'summary' | 'full_text';
+  candidateScore?: number;
+  verifiedHoldingScore?: number;
+  holdingVerified?: boolean;
+  holdingVerification?: {
+    verified: boolean;
+    missingMustInclude: string[];
+    excludedHits: string[];
+  };
   combinedScore?: number;
   matchedRequiredConcepts?: string[];
   missingRequiredConcepts?: string[];
@@ -457,10 +485,27 @@ export interface LegalSearchPacket {
   supportConcepts?: string[];
   evidenceConcepts?: string[];
   negativeConcepts?: string[];
-  preferredSource?: 'yargitay' | 'danistay' | 'bam' | 'auto';
+  preferredSource?: 'yargitay' | 'danistay' | 'bam' | 'anayasa' | 'all' | 'auto';
   preferredBirimCodes?: string[];
   searchSeedText?: string;
-  queryMode?: 'short_issue' | 'long_fact' | 'document_style';
+  queryMode?: 'short_issue' | 'long_fact' | 'document_style' | 'case_file';
+  officialFields?: {
+    court?: string;
+    chamber?: string;
+    esasNo?: string;
+    kararNo?: string;
+    dateFrom?: string;
+    dateTo?: string;
+    legislationName?: string;
+    legislationNo?: string;
+    article?: string;
+    decisionOutcome?: string;
+    rightOrFreedom?: string;
+    interventionClaim?: string;
+    mustInclude?: string[];
+    anyInclude?: string[];
+    mustExclude?: string[];
+  };
 }
 
 export interface WebSearchPlan {
@@ -480,10 +525,11 @@ export interface PrecedentSearchPlan {
   supportConcepts?: string[];
   evidenceConcepts?: string[];
   negativeConcepts?: string[];
-  preferredSource?: 'yargitay' | 'danistay' | 'bam' | 'auto';
+  preferredSource?: LegalSearchPacket['preferredSource'];
   preferredBirimCodes?: string[];
   searchSeedText?: string;
-  queryMode?: 'short_issue' | 'long_fact' | 'document_style';
+  queryMode?: LegalSearchPacket['queryMode'];
+  officialFields?: LegalSearchPacket['officialFields'];
 }
 
 export interface DetailedAnalysis {
@@ -593,8 +639,3 @@ export interface ChatContext {
   allowLegalSearch?: boolean;
   disableDocumentGeneration?: boolean;
 }
-
-
-
-
-

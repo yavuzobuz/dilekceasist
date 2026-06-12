@@ -1,7 +1,8 @@
-import type { LegalSearchResult, UserRole } from '../../types';
-import type { LegalSearchPacket } from '../../types';
+import { UserRole, type LegalSearchResult, type LegalSearchPacket } from '../../types';
 import { normalizeLegalSource } from './legalSource';
+import { buildApiUrl, resolveApiBaseUrl } from './apiBaseUrl';
 import { normalizeExplicitLegalSearchPacket as normalizeSharedExplicitLegalSearchPacket } from '../../lib/legal/legal-search-packet-adapter.js';
+import { resolveLegalPartyRoleTarget } from '../../lib/legal/legal-party-roles.js';
 
 export interface NormalizedLegalDecision extends LegalSearchResult {
     id?: string;
@@ -34,7 +35,89 @@ export interface DocumentAnalyzerResult {
 
 const SYNTHETIC_LEGAL_RESULT_ID_REGEX = /^(search-|legal-|ai-summary|sem-|template-decision-)/i;
 
+type PrecedentRoleTarget = 'claimant' | 'respondent' | 'defense' | 'neutral';
+
+const normalizeLegalRoleText = (value: unknown): string =>
+    String(value || '')
+        .toLocaleLowerCase('tr-TR')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/\u0131/g, 'i')
+        .replace(/[^a-z0-9\s./-]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+export const normalizeLegalPrecedentRoleTarget = (
+    userRole?: UserRole | string,
+    contextText = ''
+): PrecedentRoleTarget => {
+    return resolveLegalPartyRoleTarget({
+        userRole,
+        contextText,
+    }).target as PrecedentRoleTarget;
+};
+
+export const inferUserRoleFromLegalSearchText = (
+    text: string,
+    packet?: LegalSearchPacket | null
+): UserRole | undefined => {
+    const packetText = packet
+        ? [
+            packet.primaryDomain,
+            packet.caseType,
+            packet.coreIssue,
+            packet.searchSeedText,
+            ...(Array.isArray(packet.requiredConcepts) ? packet.requiredConcepts : []),
+            ...(Array.isArray(packet.supportConcepts) ? packet.supportConcepts : []),
+            ...(Array.isArray(packet.evidenceConcepts) ? packet.evidenceConcepts : []),
+        ].filter(Boolean).join(' ')
+        : '';
+    const context = normalizeLegalRoleText(`${text || ''} ${packetText}`);
+    if (!context) return undefined;
+
+    if (/\b(davaci|musteki|sikayetci|magdur|katilan|mudahil|alacakli|basvuran)\s+(lehine|vekili|tarafindan)\b/.test(context)) {
+        return UserRole.Davaci;
+    }
+    if (/\b(davali|borclu)\s+(lehine|vekili|tarafindan)\b|\bdavanin reddi\b|\btakibin iptali\b/.test(context)) {
+        return UserRole.Davali;
+    }
+
+    const hasCriminalSignal = /\b(ceza|agir ceza|asliye ceza|tck|cmk|iddianame|mahkumiyet|beraat|istinaf|temyiz|uyusturucu|sanik|supheli)\b/.test(context);
+    const hasDefenseSignal = /\b(sanik|supheli|mudafi|mudafii|savunma|beraat|delil yetersizligi|supheden sanik yararlanir|kisisel kullanim|kullanmak icin bulundurma)\b/.test(context);
+    if (hasCriminalSignal && hasDefenseSignal) {
+        return UserRole.Sanik;
+    }
+
+    return undefined;
+};
+
+const normalizeLongLegalRawQuery = (value: string, maxLength = 6000): string => {
+    const normalized = String(value || '').replace(/\s+/g, ' ').trim();
+    if (normalized.length <= maxLength) return normalized;
+
+    const headLength = Math.floor(maxLength * 0.55);
+    const tailLength = Math.floor(maxLength * 0.2);
+    const head = normalized.slice(0, headLength);
+    const tail = normalized.slice(Math.max(0, normalized.length - tailLength));
+    const conceptPatterns = [
+        /[^.!?\n]*(?:tck|cmk)\s*\d+(?:\/\d+)?[^.!?\n]*/gi,
+        /[^.!?\n]*(?:uyusturucu|uyuşturucu|ticaret kasti|ticaret kastı|kisisel kullanim|kişisel kullanım|kullanmak icin bulundurma|kullanmak için bulundurma)[^.!?\n]*/gi,
+        /[^.!?\n]*(?:zincirleme suc|zincirleme suç|tek eylem|farkli zaman|farklı zaman|tck\s*43)[^.!?\n]*/gi,
+        /[^.!?\n]*(?:delil yetersizligi|delil yetersizliği|celiskili beyan|çelişkili beyan|hassas terazi|adli tip|adli tıp|eksik inceleme|supheden sanik yararlanir|şüpheden sanık yararlanır)[^.!?\n]*/gi,
+    ];
+    const conceptSpans = Array.from(new Set(conceptPatterns.flatMap((pattern) => normalized.match(pattern) || [])))
+        .map((span) => span.replace(/\s+/g, ' ').trim())
+        .filter(Boolean)
+        .slice(0, 16)
+        .join(' ');
+    return [head, conceptSpans, tail].filter(Boolean).join(' ').slice(0, maxLength).trim();
+};
+
 export const getRoleSearchDirection = (userRole?: UserRole): string => {
+    const roleTarget = resolveLegalPartyRoleTarget({ userRole }).target;
+    if (roleTarget === 'claimant') return 'lehine';
+    if (roleTarget === 'respondent' || roleTarget === 'defense') return 'aleyhine';
+    if (roleTarget === 'neutral') return '';
     const role = String(userRole || '').toLowerCase();
     if (!role) return '';
     if (['davaci', 'müvekkil', 'muvekkil', 'alacakli', 'basvuran', 'magdur', 'mağdur', 'musteki', 'müşteki', 'istinafeden', 'temyizeden'].some((token) => role.includes(token))) {
@@ -315,7 +398,7 @@ export const buildHybridSearchVariants = (value: string): string[] => {
 
 const REQUEST_TIMEOUT_MS = Math.max(
     15000,
-    Math.min(180000, Number((import.meta as any)?.env?.VITE_LEGAL_REQUEST_TIMEOUT_MS || 180000))
+    Math.min(600000, Number((import.meta as any)?.env?.VITE_LEGAL_REQUEST_TIMEOUT_MS || 420000))
 );
 const DOCUMENT_REQUEST_TIMEOUT_MS = Math.max(
     12000,
@@ -485,6 +568,28 @@ export const normalizeExplicitLegalSearchPacket = (value: LegalSearchPacket | nu
 
 const normalizeLegalSearchPacket = normalizeExplicitLegalSearchPacket;
 
+const getOfficialFieldKeywordList = (packet?: LegalSearchPacket): string[] => {
+    const fields = packet?.officialFields;
+    if (!fields) return [];
+
+    return [
+        fields.chamber,
+        fields.esasNo,
+        fields.kararNo,
+        fields.legislationName,
+        fields.legislationNo,
+        fields.article,
+        fields.decisionOutcome,
+        fields.rightOrFreedom,
+        fields.interventionClaim,
+        ...(Array.isArray(fields.mustInclude) ? fields.mustInclude : []),
+        ...(Array.isArray(fields.anyInclude) ? fields.anyInclude : []),
+        ...(Array.isArray(fields.mustExclude) ? fields.mustExclude : []),
+    ]
+        .map((value) => normalizeLegalSearchPacketText(value, 120))
+        .filter(Boolean);
+};
+
 const buildRawQueryFromLegalSearchPacket = (packet?: LegalSearchPacket): string => {
     if (!packet) return '';
 
@@ -492,6 +597,7 @@ const buildRawQueryFromLegalSearchPacket = (packet?: LegalSearchPacket): string 
         packet.searchSeedText,
         packet.coreIssue,
         packet.caseType,
+        ...getOfficialFieldKeywordList(packet).slice(0, 6),
         ...(Array.isArray(packet.requiredConcepts) ? packet.requiredConcepts.slice(0, 4) : []),
         ...(Array.isArray(packet.supportConcepts) ? packet.supportConcepts.slice(0, 2) : []),
     ].filter(Boolean).join(' '), 320);
@@ -513,6 +619,7 @@ const getLegalSearchPacketKeywordList = (packet?: LegalSearchPacket): string[] =
     if (!packet) return [];
 
     const ordered = [
+        ...getOfficialFieldKeywordList(packet),
         ...(Array.isArray(packet.requiredConcepts) ? packet.requiredConcepts : []),
         ...(Array.isArray(packet.supportConcepts) ? packet.supportConcepts : []),
         ...(Array.isArray(packet.evidenceConcepts) ? packet.evidenceConcepts : []),
@@ -541,6 +648,7 @@ const getLegalSearchPacketAnchorKeywords = (packet?: LegalSearchPacket): string[
         packet.searchSeedText,
         packet.coreIssue,
         packet.caseType,
+        ...getOfficialFieldKeywordList(packet).slice(0, 4),
         ...(Array.isArray(packet.requiredConcepts) ? packet.requiredConcepts.slice(0, 3) : []),
     ];
 
@@ -560,22 +668,218 @@ const getLegalSearchPacketAnchorKeywords = (packet?: LegalSearchPacket): string[
     return anchors;
 };
 
-const buildAutoLegalSearchText = ({
+const DEFENSE_PRECEDENT_TERMS = [
+    'ticaret kasti ispatlanamadi',
+    'supheden sanik yararlanir',
+    'delil yetersizligi',
+    'beraat',
+    'mahkumiyetin bozulmasi',
+];
+
+const DRUG_DEFENSE_PRECEDENT_TERMS = [
+    'TCK 188 TCK 191 ayrimi',
+    'kullanmak icin bulundurma',
+];
+
+const CLAIMANT_PRECEDENT_TERMS = [
+    'davanin kabulu',
+    'alacagin tahsili',
+    'itirazin iptali',
+    'takibin devami',
+];
+
+const RESPONDENT_PRECEDENT_TERMS = [
+    'davanin reddi',
+    'borcun bulunmadigi',
+    'takibin iptali',
+    'zamanasimi',
+];
+
+const isCriminalSearchContext = (contextText: string): boolean => {
+    const normalized = normalizeLegalRoleText(contextText);
+    return /\b(tck|cmk|ceza|sanik|supheli|mudafi|savunma|iddianame|kovusturma|mahkumiyet|beraat|uyusturucu|hirsizlik|dolandiricilik)\b/.test(normalized);
+};
+
+const isDrugTraffickingSearchContext = (contextText: string): boolean => {
+    const normalized = normalizeLegalRoleText(contextText);
+    return /\b(tck\s*188|188|uyusturucu|ticaret|paketleme|hassas terazi)\b/.test(normalized);
+};
+
+const hasExplicitDrugPossessionDefense = (contextText: string): boolean => {
+    const normalized = normalizeLegalRoleText(contextText);
+    return /\b(tck\s*191|kullanmak icin|kisisel kullanim|kullanim siniri|kullanma sucu|bulundurma sucu|sadece kullanim|kendi kullanimi)\b/.test(normalized);
+};
+
+const appendUniqueSearchTerms = (baseText: string, terms: string[], limit = 5): string => {
+    const base = String(baseText || '').replace(/\s+/g, ' ').trim();
+    const normalizedBase = normalizeKeywordToken(base);
+    const additions: string[] = [];
+    const seen = new Set<string>();
+
+    for (const term of terms) {
+        const clean = normalizeLegalSearchPacketText(term, 120);
+        const key = normalizeKeywordToken(clean);
+        if (!clean || !key || normalizedBase.includes(key) || seen.has(key)) continue;
+        seen.add(key);
+        additions.push(clean);
+        if (additions.length >= limit) break;
+    }
+
+    return [base, ...additions].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+};
+
+const buildRoleAwareLegalSearchContext = ({
+    rawQuery = '',
     packet,
     fallbackSummary = '',
     fallbackKeywords = [],
 }: {
+    rawQuery?: string;
     packet?: LegalSearchPacket;
     fallbackSummary?: string;
     fallbackKeywords?: string[];
+}): string => [
+    rawQuery,
+    packet?.searchSeedText,
+    packet?.coreIssue,
+    packet?.caseType,
+    packet?.primaryDomain,
+    ...getOfficialFieldKeywordList(packet),
+    ...(Array.isArray(packet?.requiredConcepts) ? packet.requiredConcepts : []),
+    ...(Array.isArray(packet?.supportConcepts) ? packet.supportConcepts : []),
+    ...(Array.isArray(packet?.evidenceConcepts) ? packet.evidenceConcepts : []),
+    fallbackSummary,
+    ...(Array.isArray(fallbackKeywords) ? fallbackKeywords : []),
+].filter(Boolean).join(' ');
+
+const getRoleAwarePrecedentTerms = ({
+    userRole,
+    contextText,
+    rawIntentText = '',
+}: {
+    userRole?: UserRole | string;
+    contextText: string;
+    rawIntentText?: string;
+}): string[] => {
+    const target = normalizeLegalPrecedentRoleTarget(userRole, contextText);
+    if (target === 'neutral') return [];
+
+    if (target === 'defense') {
+        const terms = [...DEFENSE_PRECEDENT_TERMS];
+        if (
+            isDrugTraffickingSearchContext(contextText)
+            && hasExplicitDrugPossessionDefense(rawIntentText || contextText)
+        ) {
+            terms.push(...DRUG_DEFENSE_PRECEDENT_TERMS);
+        }
+        return terms;
+    }
+
+    if (target === 'claimant' && !isCriminalSearchContext(contextText)) {
+        return CLAIMANT_PRECEDENT_TERMS;
+    }
+
+    if (target === 'respondent' && !isCriminalSearchContext(contextText)) {
+        return RESPONDENT_PRECEDENT_TERMS;
+    }
+
+    return [];
+};
+
+const enrichLegalSearchPacketForRole = (
+    packet: LegalSearchPacket | undefined,
+    roleAwareTerms: string[]
+): LegalSearchPacket | undefined => {
+    if (!packet || roleAwareTerms.length === 0) return packet;
+
+    const supportConcepts = [
+        ...(Array.isArray(packet.supportConcepts) ? packet.supportConcepts : []),
+        ...roleAwareTerms,
+    ];
+
+    const dedupedSupportConcepts: string[] = [];
+    const seen = new Set<string>();
+    for (const concept of supportConcepts) {
+        const clean = normalizeLegalSearchPacketText(concept, 120);
+        const key = normalizeKeywordToken(clean);
+        if (!clean || !key || seen.has(key)) continue;
+        seen.add(key);
+        dedupedSupportConcepts.push(clean);
+        if (dedupedSupportConcepts.length >= 12) break;
+    }
+
+    const baseVariantSeed = packet.searchSeedText || packet.coreIssue || packet.caseType || '';
+    const roleAwareVariant = appendUniqueSearchTerms(baseVariantSeed, roleAwareTerms, 4);
+    const existingVariants = Array.isArray(packet.searchVariants) ? packet.searchVariants : [];
+    const searchVariants = roleAwareVariant
+        ? [{ query: roleAwareVariant, mode: 'role_aware' }, ...existingVariants]
+        : existingVariants;
+
+    return {
+        ...packet,
+        searchSeedText: appendUniqueSearchTerms(packet.searchSeedText || '', roleAwareTerms, 4) || packet.searchSeedText,
+        supportConcepts: dedupedSupportConcepts,
+        searchVariants: normalizeLegalSearchPacketVariants(searchVariants, 5),
+    };
+};
+
+export const buildRoleAwareLegalSearchText = (
+    baseText: string,
+    options: {
+        userRole?: UserRole | string;
+        legalSearchPacket?: LegalSearchPacket | null;
+        fallbackSummary?: string;
+        fallbackKeywords?: string[];
+    } = {}
+): string => {
+    const normalizedPacket = normalizeLegalSearchPacket(options.legalSearchPacket);
+    const contextText = buildRoleAwareLegalSearchContext({
+        rawQuery: baseText,
+        packet: normalizedPacket,
+        fallbackSummary: options.fallbackSummary,
+        fallbackKeywords: options.fallbackKeywords,
+    });
+    const roleAwareTerms = getRoleAwarePrecedentTerms({
+        userRole: options.userRole,
+        contextText,
+        rawIntentText: baseText,
+    });
+
+    return appendUniqueSearchTerms(baseText, roleAwareTerms, 4);
+};
+
+const buildAutoLegalSearchText = ({
+    packet,
+    fallbackSummary = '',
+    fallbackKeywords = [],
+    userRole,
+}: {
+    packet?: LegalSearchPacket;
+    fallbackSummary?: string;
+    fallbackKeywords?: string[];
+    userRole?: UserRole | string;
 }): string => {
     const directPacketSearchText = String(packet?.searchSeedText || '').trim();
-    if (directPacketSearchText) return directPacketSearchText;
+    if (directPacketSearchText) {
+        return buildRoleAwareLegalSearchText(directPacketSearchText, {
+            userRole,
+            legalSearchPacket: packet,
+            fallbackSummary,
+            fallbackKeywords,
+        });
+    }
 
     const packetText = buildRawQueryFromLegalSearchPacket(packet);
-    if (packetText) return packetText;
-    if (String(fallbackSummary || '').trim()) return String(fallbackSummary || '').trim();
-    return Array.isArray(fallbackKeywords) ? fallbackKeywords.join(' ').trim() : '';
+    const baseText = packetText
+        || String(fallbackSummary || '').trim()
+        || (Array.isArray(fallbackKeywords) ? fallbackKeywords.join(' ').trim() : '');
+
+    return buildRoleAwareLegalSearchText(baseText, {
+        userRole,
+        legalSearchPacket: packet,
+        fallbackSummary,
+        fallbackKeywords,
+    });
 };
 
 export const buildLegalSearchInputs = ({
@@ -584,23 +888,42 @@ export const buildLegalSearchInputs = ({
     preserveKeywords = [],
     fallbackSummary = '',
     fallbackKeywords = [],
+    userRole,
 }: {
     queryInput?: string | string[];
     legalSearchPacket?: LegalSearchPacket | null;
     preserveKeywords?: string[];
     fallbackSummary?: string;
     fallbackKeywords?: string[];
+    userRole?: UserRole | string;
 }): {
     keyword: string;
     rawQuery: string;
     legalSearchPacket?: LegalSearchPacket;
     packetKeywords: string[];
 } => {
-    const normalizedPacket = normalizeLegalSearchPacket(legalSearchPacket);
-    const packetKeywords = getLegalSearchPacketKeywordList(normalizedPacket);
-    const rawQuery = Array.isArray(queryInput)
+    const basePacket = normalizeLegalSearchPacket(legalSearchPacket);
+    const initialRawQuery = Array.isArray(queryInput)
         ? queryInput.join(' ').trim()
         : String(queryInput || '').trim();
+    const roleContextText = buildRoleAwareLegalSearchContext({
+        rawQuery: initialRawQuery,
+        packet: basePacket,
+        fallbackSummary,
+        fallbackKeywords,
+    });
+    const effectiveUserRole = userRole || inferUserRoleFromLegalSearchText(
+        [initialRawQuery, fallbackSummary, Array.isArray(fallbackKeywords) ? fallbackKeywords.join(' ') : ''].filter(Boolean).join(' '),
+        basePacket
+    );
+    const roleAwareTerms = getRoleAwarePrecedentTerms({
+        userRole: effectiveUserRole,
+        contextText: roleContextText,
+        rawIntentText: [initialRawQuery, fallbackSummary, Array.isArray(fallbackKeywords) ? fallbackKeywords.join(' ') : ''].filter(Boolean).join(' '),
+    });
+    const normalizedPacket = enrichLegalSearchPacketForRole(basePacket, roleAwareTerms);
+    const packetKeywords = getLegalSearchPacketKeywordList(normalizedPacket);
+    const rawQuery = appendUniqueSearchTerms(initialRawQuery, roleAwareTerms, 4);
     const preservedKeywords = Array.isArray(preserveKeywords)
         ? preserveKeywords.filter(Boolean)
         : [];
@@ -608,20 +931,18 @@ export const buildLegalSearchInputs = ({
     const effectiveFallbackKeywords = Array.isArray(fallbackKeywords) && fallbackKeywords.length > 0
         ? fallbackKeywords
         : preservedKeywords;
-    const effectiveRawQuery = compactLegalSearchQuery(
-        rawQuery || buildAutoLegalSearchText({
+    const roleAwarePreservedKeywords = [...anchorKeywords, ...packetKeywords, ...preservedKeywords, ...roleAwareTerms];
+    const corePreservedKeywords = [...anchorKeywords, ...packetKeywords, ...preservedKeywords];
+    const effectiveRawQuery = normalizeLongLegalRawQuery(rawQuery || buildAutoLegalSearchText({
         packet: normalizedPacket,
         fallbackSummary,
         fallbackKeywords: effectiveFallbackKeywords,
-        }),
-        { preserveKeywords: [...anchorKeywords, ...packetKeywords, ...preservedKeywords] }
-    ) || rawQuery || buildAutoLegalSearchText({
-        packet: normalizedPacket,
-        fallbackSummary,
-        fallbackKeywords: effectiveFallbackKeywords,
-    });
-    const keyword = String(normalizedPacket?.searchSeedText || '').trim()
-        || compactLegalSearchQuery(effectiveRawQuery, { preserveKeywords: [...anchorKeywords, ...packetKeywords, ...preservedKeywords] })
+        userRole: effectiveUserRole,
+    }));
+    const packetSeedText = String(normalizedPacket?.searchSeedText || '').trim();
+    const keywordSeed = packetSeedText ? appendUniqueSearchTerms(packetSeedText, roleAwareTerms, 4) : '';
+    const keyword = keywordSeed
+        || compactLegalSearchQuery(effectiveRawQuery, { preserveKeywords: corePreservedKeywords, maxLength: 180 })
         || buildKeywordFromLegalSearchPacket(normalizedPacket)
         || effectiveRawQuery;
 
@@ -724,6 +1045,20 @@ const LEGAL_SEARCH_TEXT_STOPWORDS = new Set([
     'gonderildigi',
     'inceleme',
     'mahsuba',
+    'hukuki',
+    'sorun',
+    'sorunlar',
+    'sorunlari',
+    'baglanti',
+    'yakalamasi',
+    'degerlendirme',
+    'degerlendirmesi',
+    'degerlendirmesini',
+    'delil',
+    'deliller',
+    'delilleri',
+    'rapor',
+    'raporu',
 ]);
 
 const LEGAL_SEARCH_SHORT_TOKENS = new Set([
@@ -819,6 +1154,26 @@ const LEGAL_SEARCH_TEXT_PHRASE_ANCHORS = [
     'hassas terazi',
     'ticaret kasti',
     'somut delil',
+    'nitelikli dolandiricilik',
+    'bilisim sistemi',
+    'internet bankaciligi',
+    'tck 158',
+    'ip log',
+    'banka hesabi',
+    'para transferi',
+    'sendikal fesih',
+    'sendikal tazminat',
+    'sendika uyeligi',
+    'kamu ihale',
+    'ihaleden yasaklama',
+    'gecici teminat',
+    'sozlesmeye davet',
+    'mucbir sebep',
+    'tenkis',
+    'sakli pay',
+    'vasiyetname',
+    'tereke',
+    'tasarruf orani',
     'paketlenmis satis materyali',
     'bilirkisi raporu',
     'kullanici tanik',
@@ -1186,6 +1541,16 @@ export const normalizeLegalSearchResults = (payload: any): NormalizedLegalDecisi
                     ? result.matchHighlights.filter((item: unknown) => typeof item === 'string')
                     : undefined,
                 relevanceScore: Number.isFinite(relevanceScore) ? relevanceScore : undefined,
+                contentFitScore: Number.isFinite(Number(result.contentFitScore)) ? Number(result.contentFitScore) : undefined,
+                factPatternFitScore: Number.isFinite(Number(result.factPatternFitScore)) ? Number(result.factPatternFitScore) : undefined,
+                factPatternHitCount: Number.isFinite(Number(result.factPatternHitCount)) ? Number(result.factPatternHitCount) : undefined,
+                factPatternHits: Array.isArray(result.factPatternHits) ? result.factPatternHits.filter((item: unknown) => typeof item === 'string') : undefined,
+                favorableApplicabilityScore: Number.isFinite(Number(result.favorableApplicabilityScore)) ? Number(result.favorableApplicabilityScore) : undefined,
+                precedentDirection: typeof result.precedentDirection === 'string' ? result.precedentDirection : undefined,
+                favorabilityTarget: typeof result.favorabilityTarget === 'string' ? result.favorabilityTarget : undefined,
+                resultUse: typeof result.resultUse === 'string' ? result.resultUse : undefined,
+                favorableSignals: Array.isArray(result.favorableSignals) ? result.favorableSignals.filter((item: unknown) => typeof item === 'string') : undefined,
+                adverseSignals: Array.isArray(result.adverseSignals) ? result.adverseSignals.filter((item: unknown) => typeof item === 'string') : undefined,
                 similarityScore: Number.isFinite(similarityScore) ? similarityScore : undefined,
                 semanticQuery: result.semanticQuery || payload?.semanticQuery || undefined,
                 initialKeyword: result.initialKeyword || payload?.initialKeyword || undefined,
@@ -1199,6 +1564,20 @@ export const normalizeLegalSearchResults = (payload: any): NormalizedLegalDecisi
                 selectionReason: typeof result.selectionReason === 'string' ? result.selectionReason : undefined,
                 sourceUsed: typeof result.sourceUsed === 'string' ? result.sourceUsed : undefined,
                 retrievalStage: result.retrievalStage === 'summary' || result.retrievalStage === 'full_text' ? result.retrievalStage : undefined,
+                candidateScore: Number.isFinite(Number(result.candidateScore)) ? Number(result.candidateScore) : undefined,
+                verifiedHoldingScore: Number.isFinite(Number(result.verifiedHoldingScore)) ? Number(result.verifiedHoldingScore) : undefined,
+                holdingVerified: typeof result.holdingVerified === 'boolean' ? result.holdingVerified : undefined,
+                holdingVerification: result.holdingVerification && typeof result.holdingVerification === 'object'
+                    ? {
+                        verified: Boolean(result.holdingVerification.verified),
+                        missingMustInclude: Array.isArray(result.holdingVerification.missingMustInclude)
+                            ? result.holdingVerification.missingMustInclude.filter((item: unknown) => typeof item === 'string')
+                            : [],
+                        excludedHits: Array.isArray(result.holdingVerification.excludedHits)
+                            ? result.holdingVerification.excludedHits.filter((item: unknown) => typeof item === 'string')
+                            : [],
+                    }
+                    : undefined,
                 combinedScore: Number.isFinite(Number(result.combinedScore)) ? Number(result.combinedScore) : undefined,
                 matchedRequiredConcepts: Array.isArray(result.matchedRequiredConcepts) ? result.matchedRequiredConcepts.filter((item: unknown) => typeof item === 'string') : undefined,
                 missingRequiredConcepts: Array.isArray(result.missingRequiredConcepts) ? result.missingRequiredConcepts.filter((item: unknown) => typeof item === 'string') : undefined,
@@ -1225,7 +1604,7 @@ export const normalizeLegalSearchResults = (payload: any): NormalizedLegalDecisi
 const LEGAL_SEARCH_ZERO_RESULT_MESSAGES: Record<string, string> = {
     no_candidates: 'Kaynaklarda sorguya uygun aday karar bulunamadi.',
     summary_gate: 'Adaylar bulundu ama ilk ozet elemesini gecemedi.',
-    strict_gate: 'Adaylar bulundu ama son dogrulama elemesini gecemedi.',
+    strict_gate: 'Aday kararlar tam metinde hukuki cekirdegi dogrulamadigi icin gosterilmedi.',
     semantic_fallback_empty: 'Ana arama bos kaldi, yedek anlamsal arama da aday getirmedi.',
     fallback_gate: 'Yedek anlamsal arama aday buldu ama son elemeden sonuc cikmadi.',
     skill_no_match: 'Alan skill dogru alani aradi ama uygun karar bulamadi.',
@@ -1392,7 +1771,7 @@ const buildLegalSearchRequestCacheKey = (
     apiBaseUrl = ''
 ): string =>
     JSON.stringify({
-        apiBaseUrl: String(apiBaseUrl || ''),
+        apiBaseUrl: resolveApiBaseUrl(apiBaseUrl),
         payload,
     });
 
@@ -1405,7 +1784,7 @@ const performLegalSearchRequest = async ({
 }): Promise<RawLegalSearchRequestResult> => {
     const body = JSON.stringify(payload);
     const headers = await buildJsonHeaders();
-    const endpoint = `${apiBaseUrl}/api/legal/search-decisions`;
+    const endpoint = buildApiUrl('/api/legal/search-decisions', apiBaseUrl);
     const retries = [endpoint, `${endpoint}?retry=1`, `${endpoint}?retry=2`];
 
     let lastErrorText = '';
@@ -1497,6 +1876,7 @@ export const searchLegalDecisionsDetailed = async ({
     filters = {},
     searchMode = 'auto',
     apiBaseUrl = '',
+    userRole,
 }: SearchLegalDecisionsParams): Promise<LegalSearchDetailedResult> => {
     const {
         effectiveRawQuery,
@@ -1524,6 +1904,7 @@ export const searchLegalDecisionsDetailed = async ({
         documentAnalyzerResult,
         filters: effectiveFilters,
         searchMode: effectiveSearchMode,
+        userRole,
     });
     const responsePayload = await requestLegalSearchJson({ payload, apiBaseUrl });
 
@@ -1568,11 +1949,11 @@ export const getLegalDocument = async ({
     };
     const body = JSON.stringify(payload);
     const headers = await buildJsonHeaders();
-    const endpoint = `${apiBaseUrl}/api/legal/get-document`;
+    const endpoint = buildApiUrl('/api/legal/get-document', apiBaseUrl);
     const retries = [
         endpoint,
         `${endpoint}?retry=1`,
-        `${apiBaseUrl}/api/legal?action=get-document`,
+        `${buildApiUrl('/api/legal', apiBaseUrl)}?action=get-document`,
     ];
 
     let response: Response | null = null;
@@ -1640,6 +2021,7 @@ export const searchLegalDecisionsDebug = async ({
     filters = {},
     searchMode = 'auto',
     apiBaseUrl = '',
+    userRole,
 }: SearchLegalDecisionsParams): Promise<LegalSearchDebugResult> => {
     const {
         effectiveRawQuery,
@@ -1663,6 +2045,7 @@ export const searchLegalDecisionsDebug = async ({
         rawQuery: effectiveRawQuery,
         filters: effectiveFilters,
         searchMode: effectiveSearchMode,
+        userRole,
     });
     const responsePayload = await requestLegalSearchJson({ payload, apiBaseUrl });
 
@@ -1703,8 +2086,8 @@ export const getLegalDocumentDebug = async ({
     };
     const body = JSON.stringify(payload);
     const headers = await buildJsonHeaders();
-    const endpoint = `${apiBaseUrl}/api/legal/get-document`;
-    const retries = [endpoint, `${endpoint}?retry=1`, `${apiBaseUrl}/api/legal?action=get-document`];
+    const endpoint = buildApiUrl('/api/legal/get-document', apiBaseUrl);
+    const retries = [endpoint, `${endpoint}?retry=1`, `${buildApiUrl('/api/legal', apiBaseUrl)}?action=get-document`];
 
     let response: Response | null = null;
     let lastErrorText = '';
@@ -1777,5 +2160,3 @@ export const getLegalDocumentDebug = async ({
 
     throw new Error(lastErrorText || 'Belge alinamadi.');
 };
-
-

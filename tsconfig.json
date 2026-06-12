@@ -28,5 +28,15 @@
     },
     "allowImportingTsExtensions": true,
     "noEmit": true
-  }
+  },
+  "exclude": [
+    "node_modules",
+    "dist",
+    "output",
+    ".codex*",
+    ".playwright-cli",
+    ".skill-builds",
+    ".vercel-backup-*",
+    "turk-hukuku-karar-arama"
+  ]
 }

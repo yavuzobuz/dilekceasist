@@ -1,5 +1,6 @@
 ﻿import { applyCors, getSafeErrorMessage } from '../../lib/api/cors.js';
 import { GEMINI_MODEL_NAME, getGeminiClient } from './_shared.js';
+import { getAuthenticatedUserFromRequest } from '../../lib/api/generationQuota.js';
 
 const MODEL_NAME = GEMINI_MODEL_NAME;
 
@@ -825,6 +826,7 @@ export default async function handler(req, res) {
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
     try {
+        await getAuthenticatedUserFromRequest(req);
         const ai = getGeminiClient();
         const { analysisText, userRole } = req.body || {};
 
@@ -863,6 +865,8 @@ export default async function handler(req, res) {
    - Davaci/Magdur ise: tazminat, ceza artirimi, hak ihlali, agirlaştirici nedenler odakli
    - Davali/Sanik ise: savunma, indirim, beraat, usul hatasi, zamanasimindan red odakli
    - Tarafsiz ise: her iki yon dengeli
+   - Sanik/Supheli/Mudafii icin ozellikle lehe arama kelimeleri uret: "supheden sanik yararlanir", "somut delil", "delil yetersizligi", "beraat", "vasif degisikligi", "hukuka aykiri delil".
+   - Uyusturucu ticareti savunmasinda "paketleme", "hassas terazi", "kullanici tanik" gibi olgulari tek basina yazma; "kisisel kullanim siniri", "TCK 188 TCK 191 ayrimi", "ticaret kastinin ispatlanamamasi", "kullanici tanik beyanlari celiskili" gibi lehe tezlerle birlikte yaz.
 
 **FORMAT KURALLARI:**
 - Cogu anahtar kelime 2-5 kelimelik hukuki ifadeler olsun
@@ -896,7 +900,6 @@ Sadece asagidaki JSON formatinda dondur, baska hicbir sey yazma:
         });
     } catch (error) {
         console.error('Keywords Error:', error);
-        res.status(500).json({ error: getSafeErrorMessage(error, 'Keywords API error') });
+        res.status(Number(error?.status) || 500).json({ error: getSafeErrorMessage(error, 'Keywords API error') });
     }
 }
-

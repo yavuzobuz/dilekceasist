@@ -1,0 +1,84 @@
+services:
+  - type: web
+    name: dilekceasist-api
+    runtime: node
+    plan: free
+    repo: https://github.com/yavuzobuz/dilekceasist.git
+    branch: codex/taraf-bazli-emsal-kalite
+    region: frankfurt
+    autoDeploy: true
+    buildCommand: npm ci
+    startCommand: node server.js
+    healthCheckPath: /health
+    numInstances: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: FRONTEND_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: APP_BASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: GOOGLE_PROJECT_ID
+        sync: false
+      - key: GOOGLE_LOCATION
+        value: us-central1
+      - key: GOOGLE_CLOUD_PROJECT
+        sync: false
+      - key: GOOGLE_CLOUD_LOCATION
+        value: us-central1
+      - key: GOOGLE_GENAI_USE_VERTEXAI
+        value: "true"
+      - key: GOOGLE_APPLICATION_CREDENTIALS_JSON
+        sync: false
+      - key: GEMINI_MODEL_NAME
+        value: gemini-2.5-pro
+      - key: GEMINI_DOCUMENT_ANALYZER_MODEL_NAME
+        value: gemini-2.5-pro
+      - key: GEMINI_LEGAL_SEARCH_MODEL_NAME
+        value: gemini-2.5-pro
+      - key: GEMINI_EMBEDDING_MODEL_NAME
+        value: text-embedding-004
+      - key: LEGAL_PRIMARY_BACKEND
+        value: simple
+      - key: LEGAL_SIMPLE_ALLOW_LEGACY_FALLBACK
+        value: "1"
+      - key: YARGI_MCP_URL
+        value: https://yargimcp.surucu.dev/mcp
+      - key: ANALYZE_GLOBAL_TIMEOUT_MS
+        value: "300000"
+      - key: LEGAL_SEARCH_GLOBAL_TIMEOUT_MS
+        value: "300000"
+      - key: ANALYZE_JSON_BODY_LIMIT
+        value: 80mb
+      - key: UPLOAD_JSON_BODY_LIMIT
+        value: 30mb
+      - key: PETITION_JSON_BODY_LIMIT
+        value: 30mb
+      - key: TEMP_UPLOAD_BUCKET
+        value: temp-uploads
+      - key: TEMP_UPLOAD_TTL_MINUTES
+        value: "60"
+      - key: TEMP_UPLOAD_MAX_TOTAL_BYTES
+        value: "83886080"
+      - key: TEMP_UPLOAD_MAX_FILE_BYTES
+        value: "52428800"
+      - key: DIRECT_ANALYZE_MAX_BYTES
+        value: "2621440"
+      - key: CRON_SECRET
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_PRICE_ID_PRO
+        sync: false
+      - key: STRIPE_PRICE_ID_TEAM
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false

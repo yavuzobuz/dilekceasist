@@ -1,6 +1,5 @@
 import { Type } from '@google/genai';
 import {
-    GEMINI_API_KEY,
     GEMINI_FLASH_PREVIEW_MODEL_NAME,
     GEMINI_MODEL_NAME,
     getGeminiClient,
@@ -8,19 +7,16 @@ import {
 
 const PRODUCER_MODEL_NAME =
     process.env.GEMINI_DOMAIN_SIGNAL_PRODUCER_MODEL_NAME
-    || process.env.VITE_GEMINI_DOMAIN_SIGNAL_PRODUCER_MODEL_NAME
     || GEMINI_FLASH_PREVIEW_MODEL_NAME
     || GEMINI_MODEL_NAME;
 
 const CRITIC_MODEL_NAME =
     process.env.GEMINI_DOMAIN_SIGNAL_CRITIC_MODEL_NAME
-    || process.env.VITE_GEMINI_DOMAIN_SIGNAL_CRITIC_MODEL_NAME
     || GEMINI_FLASH_PREVIEW_MODEL_NAME
     || GEMINI_MODEL_NAME;
 
 const ARBITER_MODEL_NAME =
     process.env.GEMINI_DOMAIN_SIGNAL_ARBITER_MODEL_NAME
-    || process.env.VITE_GEMINI_DOMAIN_SIGNAL_ARBITER_MODEL_NAME
     || GEMINI_MODEL_NAME
     || GEMINI_FLASH_PREVIEW_MODEL_NAME;
 
@@ -29,7 +25,6 @@ const DEFAULT_STAGE_TIMEOUT_MS = 1200;
 const STAGE_TIMEOUT_MS = (() => {
     const rawTimeout = Number(
         process.env.GEMINI_DOMAIN_SIGNAL_STAGE_TIMEOUT_MS
-        || process.env.VITE_GEMINI_DOMAIN_SIGNAL_STAGE_TIMEOUT_MS
         || DEFAULT_STAGE_TIMEOUT_MS
     );
     return Number.isFinite(rawTimeout) && rawTimeout >= 250
@@ -244,11 +239,7 @@ const buildHeuristicMustConcepts = ({ normalizedRaw = '', primaryDomain = '', pa
         ) {
             seed.push('tck 188', 'uyusturucu madde ticareti', 'ticaret kasti');
         }
-        if (
-            normalizedRaw.includes('191')
-            || normalizedRaw.includes('kullanmak')
-            || normalizedRaw.includes('bulundurma')
-        ) {
+        if (hasExplicitDrugPossessionDefenseIntent(normalizedRaw)) {
             seed.push('tck 191', 'kullanmak icin bulundurma', 'kisisel kullanim siniri');
         }
     }
@@ -269,6 +260,9 @@ const buildHeuristicMustConcepts = ({ normalizedRaw = '', primaryDomain = '', pa
     return normalizeConceptList([...seed, ...supportConcepts], 6);
 };
 
+const hasExplicitDrugPossessionDefenseIntent = (normalizedRaw = '') =>
+    /\b(tck 191|191\.? madde|kullanmak icin|kisisel kullanim|kullanim siniri|sadece kullanim)\b/.test(normalizedRaw);
+
 const buildHeuristicContrastConcepts = ({ normalizedRaw = '', primaryDomain = '' } = {}) => {
     if (primaryDomain === 'ceza') {
         if (
@@ -278,11 +272,7 @@ const buildHeuristicContrastConcepts = ({ normalizedRaw = '', primaryDomain = ''
         ) {
             return ['tck 191', 'kullanmak icin bulundurma', 'kisisel kullanim'];
         }
-        if (
-            normalizedRaw.includes('191')
-            || normalizedRaw.includes('kullanmak')
-            || normalizedRaw.includes('bulundurma')
-        ) {
+        if (hasExplicitDrugPossessionDefenseIntent(normalizedRaw)) {
             return ['tck 188', 'uyusturucu madde ticareti', 'ticaret kasti'];
         }
     }
@@ -329,7 +319,10 @@ const buildHeuristicSignalPlan = ({
 
     const defaultSearchClauses = [];
     if (primaryDomain === 'ceza' && mustConcepts.some((item) => normalizeText(item).includes('188'))) {
-        defaultSearchClauses.push('+"tck 188" +"uyusturucu madde ticareti"', '+"ticaret kasti" +"kullanmak icin bulundurma" +ayrim');
+        defaultSearchClauses.push('+"tck 188" +"uyusturucu madde ticareti"', '+"ticaret kasti" +"delil yetersizligi" +"uyusturucu"');
+        if (hasExplicitDrugPossessionDefenseIntent(normalizedRaw)) {
+            defaultSearchClauses.push('+"tck 191" +"kullanmak icin bulundurma" +"kisisel kullanim"');
+        }
     }
     if (
         primaryDomain === 'borclar'
@@ -484,10 +477,9 @@ const buildArbiterPrompt = ({
 const generateStructuredSignalPlan = async ({
     model = PRODUCER_MODEL_NAME,
     contents = '',
-    apiKey = GEMINI_API_KEY,
     timeoutMs = STAGE_TIMEOUT_MS,
 } = {}) => {
-    const ai = getGeminiClient({ apiKey });
+    const ai = getGeminiClient();
     const response = await withTimeout(
         () => ai.models.generateContent({
             model,
@@ -521,7 +513,6 @@ export const generateAgenticDomainSignals = async ({
     primaryDomain = '',
     packet = null,
     skillPlan = null,
-    apiKey = GEMINI_API_KEY,
     generateStructuredSignalPlanImpl = generateStructuredSignalPlan,
     stageTimeoutMs = STAGE_TIMEOUT_MS,
 } = {}) => {
@@ -533,10 +524,6 @@ export const generateAgenticDomainSignals = async ({
         skillPlan,
     });
 
-    if (!String(apiKey || '').trim()) {
-        return fallbackPlan;
-    }
-
     const warnings = [];
 
     try {
@@ -544,7 +531,6 @@ export const generateAgenticDomainSignals = async ({
             await generateStructuredSignalPlanImpl({
                 model: PRODUCER_MODEL_NAME,
                 contents: buildProducerPrompt({ rawText, querySeedText, primaryDomain, packet, skillPlan }),
-                apiKey,
                 timeoutMs: stageTimeoutMs,
             }),
             fallbackPlan
@@ -556,7 +542,6 @@ export const generateAgenticDomainSignals = async ({
                 await generateStructuredSignalPlanImpl({
                     model: CRITIC_MODEL_NAME,
                     contents: buildCriticPrompt({ rawText, querySeedText, primaryDomain, producerPlan }),
-                    apiKey,
                     timeoutMs: stageTimeoutMs,
                 }),
                 producerPlan
@@ -577,7 +562,6 @@ export const generateAgenticDomainSignals = async ({
                         producerPlan,
                         criticPlan,
                     }),
-                    apiKey,
                     timeoutMs: stageTimeoutMs,
                 }),
                 criticPlan

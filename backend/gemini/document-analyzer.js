@@ -1,16 +1,11 @@
 import { Type } from '@google/genai';
-import {
-    extractBirimCodesFromCourtHint,
-    resolveLegalSearchContract,
-} from '../../lib/legal/legal-search-packet-adapter.js';
+import { resolveLegalSearchContract } from '../../lib/legal/legal-search-packet-adapter.js';
 import { sanitizeLegalInput } from '../../lib/legal/legal-text-utils.js';
 import { GEMINI_FLASH_PREVIEW_MODEL_NAME, getGeminiClient } from './_shared.js';
 
 const MODEL_NAME =
     process.env.GEMINI_DOCUMENT_ANALYZER_MODEL_NAME ||
-    process.env.VITE_GEMINI_DOCUMENT_ANALYZER_MODEL_NAME ||
     process.env.GEMINI_MODEL_NAME ||
-    process.env.VITE_GEMINI_MODEL_NAME ||
     GEMINI_FLASH_PREVIEW_MODEL_NAME;
 
 const VALID_SOURCES = new Set(['bedesten', 'emsal', 'anayasa']);
@@ -63,7 +58,7 @@ JSON semasi:
   "hukukiMesele": "tek cumlelik temel hukuki sorun",
   "kaynak": "bedesten | emsal | anayasa",
   "courtTypes": ["YARGITAYKARARI"],
-  "birimAdi": "3. Hukuk Dairesi",
+  "birimAdi": "",
   "aramaIfadeleri": ["kisa arama ifadesi 1", "kisa arama ifadesi 2"],
   "ilgiliKanunlar": ["TBK 315"],
   "mustKavramlar": ["kira", "temerrut", "tahliye"],
@@ -122,7 +117,7 @@ const HEURISTIC_RULES = [
             hukukiMesele: 'Kiracinin kira bedelini odememesi nedeniyle temerrut ve tahliye kosullarinin degerlendirilmesi.',
             kaynak: 'bedesten',
             courtTypes: ['YARGITAYKARARI'],
-            birimAdi: '3. Hukuk Dairesi',
+            birimAdi: '',
             aramaIfadeleri: [
                 'kira temerrut tahliye',
                 'kiraci kira odememesi',
@@ -144,7 +139,7 @@ const HEURISTIC_RULES = [
             hukukiMesele: 'Fesih, is guvencesi veya iscilik alacaklarina iliskin sartlarin degerlendirilmesi.',
             kaynak: 'bedesten',
             courtTypes: ['YARGITAYKARARI'],
-            birimAdi: '9. Hukuk Dairesi',
+            birimAdi: '',
             aramaIfadeleri: [
                 'ise iade gecersiz fesih',
                 'is guvencesi ise iade',
@@ -165,7 +160,7 @@ const HEURISTIC_RULES = [
             hukukiMesele: 'Takip hukuku ve itiraz mekanizmalarinin degerlendirilmesi.',
             kaynak: 'bedesten',
             courtTypes: ['YARGITAYKARARI'],
-            birimAdi: '12. Hukuk Dairesi',
+            birimAdi: '',
             aramaIfadeleri: [
                 'itirazin iptali icra inkar',
                 'menfi tespit icra takibi',
@@ -186,7 +181,7 @@ const HEURISTIC_RULES = [
             hukukiMesele: 'Uyusturucu madde ticareti ile kullanmak icin bulundurma ayriminin degerlendirilmesi.',
             kaynak: 'bedesten',
             courtTypes: ['YARGITAYKARARI'],
-            birimAdi: '10. Ceza Dairesi',
+            birimAdi: '',
             aramaIfadeleri: [
                 'uyusturucu ticareti TCK 188',
                 'kullanmak icin bulundurma TCK 191',
@@ -207,7 +202,7 @@ const HEURISTIC_RULES = [
             hukukiMesele: 'Imar yaptirimi, ruhsat ve yikim kararlarinin hukuka uygunlugunun degerlendirilmesi.',
             kaynak: 'bedesten',
             courtTypes: ['DANISTAYKARAR'],
-            birimAdi: '6. Daire',
+            birimAdi: '',
             aramaIfadeleri: [
                 'imar para cezasi ruhsatsiz yapi',
                 'yapi tatil tutanagi yikim',
@@ -228,7 +223,7 @@ const HEURISTIC_RULES = [
             hukukiMesele: 'Vergi tarhiyati ve vergi cezalarinin hukuka uygunlugunun degerlendirilmesi.',
             kaynak: 'bedesten',
             courtTypes: ['DANISTAYKARAR'],
-            birimAdi: '3. Daire',
+            birimAdi: '',
             aramaIfadeleri: [
                 'vergi tarhiyati sahte fatura',
                 'kdv indirimi inceleme raporu',
@@ -451,7 +446,7 @@ const normalizeDocumentAnalysis = (raw = null, heuristic = null, diagnostics = {
         hukukiMesele: sanitizeLegalInput(raw?.hukukiMesele || fallback.hukukiMesele || '').text || fallback.hukukiMesele,
         kaynak: source,
         courtTypes: normalizeCourtTypes(raw?.courtTypes, fallback.courtTypes || []),
-        birimAdi: sanitizeLegalInput(raw?.birimAdi || fallback.birimAdi || '').text,
+        birimAdi: '',
         aramaIfadeleri: dedupeList(
             (Array.isArray(raw?.aramaIfadeleri) && raw.aramaIfadeleri.length > 0)
                 ? raw.aramaIfadeleri
@@ -524,7 +519,6 @@ const buildAnalyzerSearchText = (analysis = {}) =>
         ...(Array.isArray(analysis?.supportKavramlar) ? analysis.supportKavramlar : []),
         ...(Array.isArray(analysis?.ilgiliKanunlar) ? analysis.ilgiliKanunlar : []),
         ...(Array.isArray(analysis?.aramaIfadeleri) ? analysis.aramaIfadeleri : []),
-        analysis?.birimAdi,
     ], { limit: 16, maxLength: 120 }).join(' ').trim();
 
 export const analyzerOutputToPacket = (analyzerResult = null) => {
@@ -534,8 +528,7 @@ export const analyzerOutputToPacket = (analyzerResult = null) => {
 
     const normalizedAnalysis = normalizeDocumentAnalysis(analyzerResult, buildRuleBasedAnalysis(''));
     const preferredSource = resolvePreferredSourceFromAnalyzer(normalizedAnalysis);
-    const primaryBirim = sanitizeLegalInput(normalizedAnalysis?.birimAdi || '').text;
-    const preferredBirimCodes = extractBirimCodesFromCourtHint(primaryBirim);
+    const primaryBirim = '';
     const searchClauses = dedupeList(normalizedAnalysis?.aramaIfadeleri || [], { limit: MAX_PHRASES, maxLength: 80 });
     const searchSeedText = searchClauses[0]
         || dedupeList(normalizedAnalysis?.mustKavramlar || [], { limit: 3, maxLength: 40 }).join(' ')
@@ -550,7 +543,7 @@ export const analyzerOutputToPacket = (analyzerResult = null) => {
         supportConcepts: normalizedAnalysis.supportKavramlar || [],
         negativeConcepts: normalizedAnalysis.negativeKavramlar || [],
         preferredSource,
-        preferredBirimCodes,
+        preferredBirimCodes: [],
         searchSeedText,
         searchVariants: searchClauses.map((query) => ({ query, mode: 'document_analyzer' })),
         queryMode: normalizedAnalysis.queryMode || 'short_issue',
@@ -571,7 +564,7 @@ export const analyzerOutputToPacket = (analyzerResult = null) => {
         ...resolvedPacket,
         source: resolvedPacket?.preferredSource || preferredSource,
         primaryBirim,
-        primaryBirimCodes: resolvedPacket?.preferredBirimCodes || preferredBirimCodes,
+        primaryBirimCodes: [],
         searchClauses: resolvedSearchClauses.length > 0 ? resolvedSearchClauses : searchClauses,
         courtTypes: normalizedAnalysis.courtTypes,
         analyzerDiagnostics: normalizedAnalysis.diagnostics || {},

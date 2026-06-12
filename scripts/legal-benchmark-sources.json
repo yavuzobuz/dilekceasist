@@ -1,0 +1,44 @@
+[
+  {
+    "name": "Yargi MCP",
+    "scope": "retrieval_method",
+    "coverage": "Bedesten Yargitay/Danistay retrieval pattern",
+    "url": "https://github.com/saidsurucu/yargi-mcp",
+    "use": "Keyword candidate pool, document fetch, semantic rerank reference"
+  },
+  {
+    "name": "Yargi CLI",
+    "scope": "retrieval_method",
+    "coverage": "Bedesten CLI usage and source routing",
+    "url": "https://github.com/saidsurucu/yargi-cli",
+    "use": "Live API behavior cross-check"
+  },
+  {
+    "name": "TurkishLegalBench",
+    "scope": "external_dataset",
+    "coverage": "Turkish legal NLP benchmark tasks",
+    "url": "https://open.metu.edu.tr/handle/11511/118433",
+    "use": "Future offline benchmark expansion; not a Bedesten live retrieval source"
+  },
+  {
+    "name": "newmindai/caselaw-retrieval",
+    "scope": "external_dataset",
+    "coverage": "Turkish case-law retrieval benchmark on Hugging Face",
+    "url": "https://huggingface.co/datasets/newmindai/caselaw-retrieval",
+    "use": "Future MTEB-style retrieval benchmark seed"
+  },
+  {
+    "name": "erdm-erdem Turkish law documents",
+    "scope": "external_dataset",
+    "coverage": "Large Yargitay/Danistay decision corpus on Hugging Face",
+    "url": "https://huggingface.co/datasets/erdm-erdem/turkish-law-documents-700k-clustered",
+    "use": "Future offline corpus sanity checks"
+  },
+  {
+    "name": "Anayasa Mahkemesi Kararlar Bilgi Bankasi",
+    "scope": "external_source",
+    "coverage": "AYM bireysel basvuru and norm denetimi decisions",
+    "url": "https://kararlarbilgibankasi.anayasa.gov.tr/",
+    "use": "Separate AYM source benchmark; excluded from Bedesten quality score"
+  }
+]

@@ -172,7 +172,7 @@ export default function EmsalPanel() {
             const variants = buildHybridSearchVariants(text);
             setSearchVariants(variants);
             setActiveSearchVariant(0);
-            await runSearch(variants[0] || text);
+            await runSearch(text);
         } finally {
             setSearchInFlight(false);
         }

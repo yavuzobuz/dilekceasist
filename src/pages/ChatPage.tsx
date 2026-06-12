@@ -4,13 +4,13 @@ import { Header } from '../../components/Header';
 import { Footer } from '../../components/Footer';
 import { ChatView } from '../../components/ChatView';
 import { ToastContainer, ToastType } from '../../components/Toast';
-import { Scale } from 'lucide-react';
+import { FileText, MessageSquareText, Scale, SearchCheck, UploadCloud } from 'lucide-react';
 import { ChatMessage, WebSearchResult, AnalysisData, UserRole } from '../../types';
 import { analyzeDocuments, generateSearchKeywords, performWebSearch, streamChatResponse, generatePetition } from '../../services/geminiService';
 import { prepareChatAttachmentsForAnalysis, mergeAnalysisData } from '../utils/chatAttachmentProcessing';
-import { buildHybridSearchVariants, buildLegalSearchInputs, normalizeLegalSearchResults as normalizeSharedLegalSearchResults, searchLegalDecisionsDetailed, getLegalDocument, type NormalizedLegalDecision } from '../utils/legalSearch';
+import { buildHybridSearchVariants, buildLegalSearchInputs, inferUserRoleFromLegalSearchText, normalizeLegalSearchResults as normalizeSharedLegalSearchResults, searchLegalDecisionsDetailed, getLegalDocument, type NormalizedLegalDecision } from '../utils/legalSearch';
 import { resolveLegalSourceForQuery } from '../utils/legalSource';
-import { buildLegalResearchBatchMessage, detectLegalSearchIntent } from '../lib/legal/chatLegalIntent';
+import { buildLegalResearchBatchMessage, detectLegalSearchIntent, detectWebSearchIntent, hasLegalSearchOptOutIntent } from '../lib/legal/chatLegalIntent';
 import { useLegalSearch } from '../hooks/useLegalSearch';
 import { buildRetryKeywords, extractContextFromChatHistory, resolveSearchTopicFromMessage } from '../utils/chatSearchContext';
 
@@ -18,20 +18,32 @@ type AlternativeLegalSearchResult = NormalizedLegalDecision;
 
 const CHAT_GUIDE_CARDS = [
     {
-        title: 'Konuyu Kisa Anlatin',
-        description: 'Olayi 2-3 cumle ile yazin. Temel sorun, tarih ve talebi belirtmeniz daha iyi sonuc verir.',
+        title: 'Konuyu Kısa Anlatın',
+        description: 'Olayı 2-3 cümleyle yazın. Temel sorun, tarih ve talebi belirtmeniz daha iyi sonuç verir.',
+        icon: MessageSquareText,
+        accentClass: 'bg-sky-400/10 text-sky-200 ring-sky-300/25',
+        barClass: 'from-sky-300/70 via-sky-300/20',
     },
     {
-        title: 'Ne Istediginizi Net Soyleyin',
-        description: '"Web aramasi yap", "emsal karar ara" veya "bunu duzelt" gibi kisa komutlar kullanabilirsiniz.',
+        title: 'Ne İstediğinizi Net Söyleyin',
+        description: '"Web araması yap", "emsal karar ara" veya "bunu düzelt" gibi kısa komutlar kullanabilirsiniz.',
+        icon: SearchCheck,
+        accentClass: 'bg-red-400/10 text-red-200 ring-red-300/25',
+        barClass: 'from-red-300/75 via-red-300/25',
     },
     {
-        title: 'Belge Yukleyebilirsiniz',
-        description: 'PDF, Word, TXT veya gorsel yukleyip belge uzerinden ozet, analiz veya yorum isteyebilirsiniz.',
+        title: 'Belge Yükleyebilirsiniz',
+        description: 'PDF, Word, TXT veya görsel yükleyip belge üzerinden özet, analiz veya yorum isteyebilirsiniz.',
+        icon: UploadCloud,
+        accentClass: 'bg-emerald-400/10 text-emerald-200 ring-emerald-300/25',
+        barClass: 'from-emerald-300/70 via-emerald-300/20',
     },
     {
-        title: 'Dilekce Oncesi Hazirlik Icin Uygun',
-        description: 'Bu alan; arastirma yapmak, strateji dusunmek ve dilekce oncesi fikri netlestirmek icin tasarlandi.',
+        title: 'Dilekçe Öncesi Hazırlık İçin Uygun',
+        description: 'Bu alan; araştırma yapmak, strateji düşünmek ve dilekçe öncesi fikri netleştirmek için tasarlandı.',
+        icon: FileText,
+        accentClass: 'bg-amber-400/10 text-amber-200 ring-amber-300/25',
+        barClass: 'from-amber-300/70 via-amber-300/20',
     },
 ];
 
@@ -243,18 +255,29 @@ export default function ChatPage() {
 
     const removeToast = useCallback((id: string) => setToasts(prev => prev.filter(t => t.id !== id)), []);
 
-    const runLegalSearch = useCallback(async (queryInput: string | string[], options: { silent?: boolean; suppressError?: boolean; } = {}): Promise<AlternativeLegalSearchResult[]> => {
+    const runLegalSearch = useCallback(async (queryInput: string | string[], options: { silent?: boolean; suppressError?: boolean; userRole?: UserRole; } = {}): Promise<AlternativeLegalSearchResult[]> => {
         try {
+            const queryText = Array.isArray(queryInput) ? queryInput.join(' ') : String(queryInput || '');
+            const effectiveUserRole = options.userRole || inferUserRoleFromLegalSearchText(
+                [
+                    queryText,
+                    analysisData?.summary || '',
+                    docContent || '',
+                    Array.isArray(searchKeywords) ? searchKeywords.join(' ') : '',
+                ].filter(Boolean).join('\n\n'),
+                analysisData?.legalSearchPacket || null
+            );
             const { keyword, rawQuery, legalSearchPacket } = buildLegalSearchInputs({
                 queryInput,
                 legalSearchPacket: analysisData?.legalSearchPacket || null,
                 preserveKeywords: searchKeywords,
                 fallbackSummary: analysisData?.summary || '',
                 fallbackKeywords: searchKeywords,
+                userRole: effectiveUserRole,
             });
 
             const detailedResult = await searchLegalDecisionsDetailed({
-                keyword, rawQuery, legalSearchPacket, source: 'all', searchMode: 'pro', filters: { searchArea: 'auto' }
+                keyword, rawQuery, legalSearchPacket, source: 'all', searchMode: 'pro', filters: { searchArea: 'auto' }, userRole: effectiveUserRole
             });
 
             if (detailedResult.normalizedResults && detailedResult.normalizedResults.length > 0) {
@@ -314,7 +337,7 @@ export default function ChatPage() {
             if (!options.suppressError && !options.silent) addToast(`Arama hatası: ${searchError.message}`, 'error');
             return [];
         }
-    }, [analysisData, searchKeywords, addToast]);
+    }, [analysisData, searchKeywords, docContent, addToast]);
 
     const handleSendChatMessage = useCallback(async (message: string, files?: File[]) => {
         const normalizedMessage = (message || '').trim();
@@ -338,7 +361,10 @@ export default function ChatPage() {
         let assistantText = '';
 
         try {
-            if (detectLegalSearchIntent(normalizedMessage)) {
+            const initialWebIntent = detectWebSearchIntent(normalizedMessage);
+            const initialLegalIntent = detectLegalSearchIntent(normalizedMessage);
+
+            if (initialLegalIntent && !initialWebIntent && chatSourceFiles.length === 0) {
                 setChatProgressText('Emsal karar aranıyor...');
                 const firstAttachment = chatSourceFiles[0];
                 const documentBase64 = firstAttachment ? await fileToBase64(firstAttachment) : undefined;
@@ -346,6 +372,7 @@ export default function ChatPage() {
                     text: normalizedMessage || undefined,
                     documentBase64,
                     mimeType: firstAttachment ? inferMimeType(firstAttachment) : undefined,
+                    skipAnalysis: true,
                 });
 
                 if (searchedResults.length > 0) {
@@ -357,6 +384,8 @@ export default function ChatPage() {
                     if (batchMessage) {
                         setChatMessages(prev => [...prev, { role: 'model', text: batchMessage }]);
                     }
+                } else {
+                    setChatMessages(prev => [...prev, { role: 'model', text: 'Emsal karar aramasinda sonuc bulunamadi.' }]);
                 }
 
                 return;
@@ -364,8 +393,18 @@ export default function ChatPage() {
 
             if (chatSourceFiles.length > 0) {
                 const preparedAttachments = await prepareChatAttachmentsForAnalysis(chatSourceFiles);
-                if (preparedAttachments.uploadedFiles.length > 0 || preparedAttachments.udfTextContent || preparedAttachments.wordTextContent) {
-                    const chatAnalysis = await analyzeDocuments(preparedAttachments.uploadedFiles, preparedAttachments.udfTextContent, preparedAttachments.wordTextContent);
+                if (
+                    preparedAttachments.uploadedFiles.length > 0
+                    || preparedAttachments.temporaryEncryptedFiles.length > 0
+                    || preparedAttachments.udfTextContent
+                    || preparedAttachments.wordTextContent
+                ) {
+                    const chatAnalysis = await analyzeDocuments(
+                        preparedAttachments.uploadedFiles,
+                        preparedAttachments.udfTextContent,
+                        preparedAttachments.wordTextContent,
+                        preparedAttachments.temporaryEncryptedFiles
+                    );
                     mergedAnalysisData = mergeAnalysisData(mergedAnalysisData, chatAnalysis);
                     mergedAnalysisSummary = mergedAnalysisData?.summary?.trim() || '';
                     setAnalysisData(mergedAnalysisData);
@@ -389,8 +428,8 @@ export default function ChatPage() {
                 if (explicitKeys.length > 0) setSearchKeywords(mergedKeywords = Array.from(new Set([...mergedKeywords, ...explicitKeys])));
             }
 
-            let isWebExplicit = isExplicitWebSearchRequest(normalizedMessage);
-            let isLegalExplicit = detectLegalSearchIntent(normalizedMessage);
+            let isWebExplicit = initialWebIntent || isExplicitWebSearchRequest(normalizedMessage);
+            let isLegalExplicit = initialLegalIntent;
             const isPetition = isLikelyPetitionRequest(normalizedMessage);
 
             // Sadece biri isteniyorsa diğerini eziyoruz, böylece her ikisi de aynı anda gereksiz yere çalışmaz. 
@@ -403,7 +442,7 @@ export default function ChatPage() {
                 // Ya da basitçe ikisini de koruruz ancak biz burada en ağır basanı seçeceğiz,
                 // Ama genellikle biri açıkça istendiği için diğerinin "false positive" olma ihtimali yüksektir. 
                 // Örn: "Yargıtay kararını webden araştır" cümlesinde legal search ağırlıklıdır.
-                if (/(web aramasi yap|sadece web|internetten ara)/i.test(normalizeKeywordText(normalizedMessage))) {
+                if (hasLegalSearchOptOutIntent(normalizedMessage) || /(web aramasi yap|sadece web|internetten ara)/i.test(normalizeKeywordText(normalizedMessage))) {
                     isLegalExplicit = false;
                 }
             }
@@ -453,10 +492,17 @@ export default function ChatPage() {
                     // Orijinal mesajı rawQuery olarak gönder, ayrıca son mesajlardan oluşan bağlamı (context) AI asistanının anlaması için ekle
                     const recentMessagesText = newMessages.slice(Math.max(0, newMessages.length - 6))
                         .map(m => `${m.role === 'user' ? 'Kullanıcı' : 'Yapay Zeka'}: ${m.text}`).join('\n');
-                    const enrichedContextQuery = `Sorgu: ${resolvedSearchTopic || normalizedMessage || evidenceKeywords.join(', ')}\n\n--- Sohbet Geçmişi (Bağlam) ---\n${recentMessagesText}`;
+                    const attachmentSearchContext = chatSourceFiles.length > 0
+                        ? [mergedAnalysisSummary, mergedDocContent, normalizedMessage].filter(Boolean).join('\n\n')
+                        : '';
+                    const legalQuerySource = attachmentSearchContext || resolvedSearchTopic || normalizedMessage || evidenceKeywords.join(', ');
+                    const enrichedContextQuery = `Sorgu: ${legalQuerySource}\n\n--- Sohbet Geçmişi (Bağlam) ---\n${recentMessagesText}`;
                     
-                    const hybridQuery = buildHybridSearchVariants(enrichedContextQuery)[0] || enrichedContextQuery;
-                    const searchedResults = await runLegalSearch(hybridQuery, { silent: true, suppressError: true });
+                    const legalSearchQuery = attachmentSearchContext
+                        ? enrichedContextQuery
+                        : (buildHybridSearchVariants(enrichedContextQuery)[0] || enrichedContextQuery);
+                    const inferredUserRole = inferUserRoleFromLegalSearchText(legalSearchQuery, mergedAnalysisData?.legalSearchPacket || null);
+                    const searchedResults = await runLegalSearch(legalSearchQuery, { silent: true, suppressError: true, userRole: inferredUserRole });
                     mergedLegalResults = mergeUniqueLegalResults(mergedLegalResults, searchedResults);
                     setLegalSearchResults(mergedLegalResults);
                     setPrecedentContext(buildLegalResultsPrompt(mergedLegalResults));
@@ -529,7 +575,7 @@ export default function ChatPage() {
                                 try {
                                     const generated = await generatePetition({
                                         userRole: UserRole.Vekil,
-                                        petitionType: 'Genel Dilekce' as any,
+                                        petitionType: 'Genel Dilekçe' as any,
                                         caseDetails: {} as any,
                                         analysisSummary: mergedAnalysisSummary || 'Kullanıcı chat talebi',
                                         searchKeywords: mergedKeywords,
@@ -602,21 +648,35 @@ export default function ChatPage() {
                         <p className="text-sm text-red-300">{error}</p>
                     </div>
                 )}
-                <div className="shrink-0 border-b border-white/5 bg-gradient-to-b from-white/[0.03] to-transparent px-4 py-4 sm:px-6">
-                    <div className="mb-3">
-                        <h2 className="text-sm font-semibold uppercase tracking-[0.18em] text-gray-300">Kisa Kullanim Rehberi</h2>
-                        <p className="mt-1 text-sm text-gray-400">Asistani daha rahat kullanmak icin once buraya goz atabilirsiniz.</p>
+                <div className="shrink-0 border-b border-white/5 bg-gradient-to-b from-white/[0.045] to-transparent px-4 py-5 sm:px-6">
+                    <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                        <div>
+                            <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-red-200/90">Kısa Kullanım Rehberi</h2>
+                            <p className="mt-1 text-sm leading-6 text-gray-400">Asistanı daha rahat kullanmak için önce buraya göz atabilirsiniz.</p>
+                        </div>
+                        <div className="hidden rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs font-medium text-gray-300 sm:inline-flex">
+                            4 pratik ipucu
+                        </div>
                     </div>
-                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-                        {CHAT_GUIDE_CARDS.map((card) => (
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 min-[960px]:grid-cols-4">
+                        {CHAT_GUIDE_CARDS.map((card) => {
+                            const Icon = card.icon;
+                            return (
                             <div
                                 key={card.title}
-                                className="rounded-2xl border border-white/10 bg-[#111113] p-4 shadow-lg shadow-black/20"
+                                className="group relative overflow-hidden rounded-lg border border-white/10 bg-white/[0.035] p-4 shadow-[0_14px_36px_rgba(0,0,0,0.22)] transition-colors duration-200 hover:border-white/20 hover:bg-white/[0.055]"
                             >
-                                <h3 className="text-sm font-semibold text-white">{card.title}</h3>
-                                <p className="mt-2 text-sm leading-6 text-gray-400">{card.description}</p>
+                                <div className={`absolute inset-x-0 top-0 h-px bg-gradient-to-r ${card.barClass} to-transparent`} />
+                                <div className="mb-3 flex items-center gap-3">
+                                    <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ring-1 ${card.accentClass}`}>
+                                        <Icon className="h-4 w-4" aria-hidden="true" />
+                                    </div>
+                                    <h3 className="text-sm font-semibold leading-5 text-white">{card.title}</h3>
+                                </div>
+                                <p className="text-sm leading-6 text-gray-400">{card.description}</p>
                             </div>
-                        ))}
+                            );
+                        })}
                     </div>
                 </div>
                 <ChatView 

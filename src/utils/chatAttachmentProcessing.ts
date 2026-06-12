@@ -10,20 +10,14 @@ import type {
     LawyerInfo,
     LegalSearchPacket,
     PrecedentSearchPlan,
+    TemporaryEncryptedFileRef,
     UploadedFile,
     WebSearchPlan,
 } from '../../types';
-
-const fileToBase64 = (file: File): Promise<string> =>
-    new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.readAsDataURL(file);
-        reader.onload = () => {
-            const base64String = String(reader.result || '').split(',')[1] || '';
-            resolve(base64String);
-        };
-        reader.onerror = (error) => reject(error);
-    });
+import {
+    addBinaryFileForAnalysis,
+    createBinaryAnalysisAccumulator,
+} from './tempEncryptedUploads';
 
 const mergeStringField = (currentValue: string | undefined, incomingValue: string | undefined): string => {
     const incoming = typeof incomingValue === 'string' ? incomingValue.trim() : '';
@@ -111,6 +105,33 @@ const mergeUniqueStringList = (currentValue?: string[], incomingValue?: string[]
     return Array.from(new Set(combined));
 };
 
+const mergeOfficialFields = (
+    currentValue?: LegalSearchPacket['officialFields'],
+    incomingValue?: LegalSearchPacket['officialFields']
+): LegalSearchPacket['officialFields'] | undefined => {
+    if (!currentValue && !incomingValue) return undefined;
+    if (!currentValue) return incomingValue;
+    if (!incomingValue) return currentValue;
+
+    return {
+        court: mergeStringField(currentValue.court, incomingValue.court),
+        chamber: mergeStringField(currentValue.chamber, incomingValue.chamber),
+        esasNo: mergeStringField(currentValue.esasNo, incomingValue.esasNo),
+        kararNo: mergeStringField(currentValue.kararNo, incomingValue.kararNo),
+        dateFrom: mergeStringField(currentValue.dateFrom, incomingValue.dateFrom),
+        dateTo: mergeStringField(currentValue.dateTo, incomingValue.dateTo),
+        legislationName: mergeStringField(currentValue.legislationName, incomingValue.legislationName),
+        legislationNo: mergeStringField(currentValue.legislationNo, incomingValue.legislationNo),
+        article: mergeStringField(currentValue.article, incomingValue.article),
+        decisionOutcome: mergeStringField(currentValue.decisionOutcome, incomingValue.decisionOutcome),
+        rightOrFreedom: mergeStringField(currentValue.rightOrFreedom, incomingValue.rightOrFreedom),
+        interventionClaim: mergeStringField(currentValue.interventionClaim, incomingValue.interventionClaim),
+        mustInclude: mergeUniqueStringList(currentValue.mustInclude, incomingValue.mustInclude),
+        anyInclude: mergeUniqueStringList(currentValue.anyInclude, incomingValue.anyInclude),
+        mustExclude: mergeUniqueStringList(currentValue.mustExclude, incomingValue.mustExclude),
+    };
+};
+
 const mergeLegalSearchPacket = (
     currentValue?: LegalSearchPacket,
     incomingValue?: LegalSearchPacket
@@ -128,9 +149,10 @@ const mergeLegalSearchPacket = (
         evidenceConcepts: mergeUniqueStringList(currentValue.evidenceConcepts, incomingValue.evidenceConcepts),
         negativeConcepts: mergeUniqueStringList(currentValue.negativeConcepts, incomingValue.negativeConcepts),
         preferredSource: mergeStringField(currentValue.preferredSource, incomingValue.preferredSource) as LegalSearchPacket['preferredSource'],
-        preferredBirimCodes: mergeUniqueStringList(currentValue.preferredBirimCodes, incomingValue.preferredBirimCodes),
+        preferredBirimCodes: [],
         searchSeedText: mergeStringField(currentValue.searchSeedText, incomingValue.searchSeedText),
         queryMode: mergeStringField(currentValue.queryMode, incomingValue.queryMode) as LegalSearchPacket['queryMode'],
+        officialFields: mergeOfficialFields(currentValue.officialFields, incomingValue.officialFields),
     };
 };
 
@@ -160,7 +182,7 @@ const mergePrecedentSearchPlan = (
         evidenceConcepts: mergeUniqueStringList(currentValue?.evidenceConcepts, incomingValue?.evidenceConcepts),
         negativeConcepts: mergeUniqueStringList(currentValue?.negativeConcepts, incomingValue?.negativeConcepts),
         preferredSource: mergeStringField(currentValue?.preferredSource, incomingValue?.preferredSource) as PrecedentSearchPlan['preferredSource'],
-        preferredBirimCodes: mergeUniqueStringList(currentValue?.preferredBirimCodes, incomingValue?.preferredBirimCodes),
+        preferredBirimCodes: [],
         searchSeedText: mergeStringField(currentValue?.searchSeedText, incomingValue?.searchSeedText),
         queryMode: mergeStringField(currentValue?.queryMode, incomingValue?.queryMode) as PrecedentSearchPlan['queryMode'],
     };
@@ -232,6 +254,7 @@ export const mergeAnalysisData = (
 
 export interface PreparedChatAttachmentPayload {
     uploadedFiles: UploadedFile[];
+    temporaryEncryptedFiles: TemporaryEncryptedFileRef[];
     udfTextContent: string;
     wordTextContent: string;
     skippedFileNames: string[];
@@ -239,7 +262,9 @@ export interface PreparedChatAttachmentPayload {
 }
 
 export async function prepareChatAttachmentsForAnalysis(files: File[]): Promise<PreparedChatAttachmentPayload> {
-    const uploadedFiles: UploadedFile[] = [];
+    const binaryAccumulator = createBinaryAnalysisAccumulator();
+    const uploadedFiles = binaryAccumulator.uploadedFiles;
+    const temporaryEncryptedFiles = binaryAccumulator.temporaryEncryptedFiles;
     const skippedFileNames: string[] = [];
     const processedFileNames: string[] = [];
     let udfTextContent = '';
@@ -248,6 +273,7 @@ export async function prepareChatAttachmentsForAnalysis(files: File[]): Promise<
     if (!Array.isArray(files) || files.length === 0) {
         return {
             uploadedFiles,
+            temporaryEncryptedFiles,
             udfTextContent,
             wordTextContent,
             skippedFileNames,
@@ -262,10 +288,10 @@ export async function prepareChatAttachmentsForAnalysis(files: File[]): Promise<
 
         try {
             if (extension === 'pdf') {
-                uploadedFiles.push({
+                await addBinaryFileForAnalysis(binaryAccumulator, {
+                    blob: sourceFile,
                     name: sourceFile.name,
                     mimeType: 'application/pdf',
-                    data: await fileToBase64(sourceFile),
                 });
                 processedFileNames.push(sourceFile.name);
                 continue;
@@ -295,26 +321,28 @@ export async function prepareChatAttachmentsForAnalysis(files: File[]): Promise<
                 imageData.data.set(rgba);
                 context.putImageData(imageData, 0, 0);
 
-                const base64Data = canvas.toDataURL('image/png').split(',')[1] || '';
-                if (!base64Data) {
+                const pngBlob = await new Promise<Blob | null>((resolve) => {
+                    canvas.toBlob(resolve, 'image/png');
+                });
+                if (!pngBlob) {
                     skippedFileNames.push(sourceFile.name);
                     continue;
                 }
 
-                uploadedFiles.push({
+                await addBinaryFileForAnalysis(binaryAccumulator, {
+                    blob: pngBlob,
                     name: sourceFile.name,
                     mimeType: 'image/png',
-                    data: base64Data,
                 });
                 processedFileNames.push(sourceFile.name);
                 continue;
             }
 
             if (String(sourceFile.type || '').startsWith('image/')) {
-                uploadedFiles.push({
+                await addBinaryFileForAnalysis(binaryAccumulator, {
+                    blob: sourceFile,
                     name: sourceFile.name,
                     mimeType: sourceFile.type,
-                    data: await fileToBase64(sourceFile),
                 });
                 processedFileNames.push(sourceFile.name);
                 continue;
@@ -372,6 +400,7 @@ export async function prepareChatAttachmentsForAnalysis(files: File[]): Promise<
 
     return {
         uploadedFiles,
+        temporaryEncryptedFiles,
         udfTextContent: udfTextContent.trim(),
         wordTextContent: wordTextContent.trim(),
         skippedFileNames,

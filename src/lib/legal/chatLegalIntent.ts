@@ -29,9 +29,33 @@ const LEGAL_INTENT_PATTERNS = [
     /yargitay.*karar/i,
 ];
 
+const LEGAL_SEARCH_OPTOUT_PATTERNS = [
+    /\b(emsal|ictihat\w*|karar\w*|yargitay|danistay|bam)\b.{0,60}\b(arama(?!\s*yap)|aramayin|aranmasin|bulma|bulmayin|getirme|getirmeyin|yapma|yapmayin|istemiyorum|olmasin|gerek yok|gerekli degil)\b/i,
+    /\b(arama(?!\s*yap)|aramayin|aranmasin|bulma|bulmayin|getirme|getirmeyin|yapma|yapmayin|istemiyorum|olmasin|gerek yok|gerekli degil)\b.{0,60}\b(emsal|ictihat\w*|karar\w*|yargitay|danistay|bam)\b/i,
+];
+
+const WEB_INTENT_PATTERNS = [
+    /\b(web|internet|google|internetten|webde|webden)\b.{0,60}\b(ara|arama|bul|bak|tara|getir|incele|listele|arastir|topla)\b/i,
+    /\b(ara|arama|bul|bak|tara|getir|incele|listele|arastir|topla)\b.{0,60}\b(web|internet|google|internetten|webde|webden)\b/i,
+    /\b(sadece|yalnizca)\s+(web|internet)\b/i,
+];
+
+export const hasLegalSearchOptOutIntent = (rawMessage = ''): boolean => {
+    const normalized = normalizeIntentText(rawMessage);
+    if (!normalized) return false;
+    return LEGAL_SEARCH_OPTOUT_PATTERNS.some((pattern) => pattern.test(normalized));
+};
+
+export const detectWebSearchIntent = (rawMessage = ''): boolean => {
+    const normalized = normalizeIntentText(rawMessage);
+    if (!normalized) return false;
+    return WEB_INTENT_PATTERNS.some((pattern) => pattern.test(normalized));
+};
+
 export const detectLegalSearchIntent = (rawMessage = ''): boolean => {
     const normalized = normalizeIntentText(rawMessage);
     if (!normalized) return false;
+    if (hasLegalSearchOptOutIntent(normalized)) return false;
     return LEGAL_INTENT_PATTERNS.some((pattern) => pattern.test(normalized));
 };
 

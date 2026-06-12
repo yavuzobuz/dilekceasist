@@ -1,4 +1,4 @@
-import { consumeGenerationCredit } from '../../lib/api/generationQuota.js';
+import { consumeGenerationCredit, getAuthenticatedUserFromRequest } from '../../lib/api/generationQuota.js';
 import { applyCors, getSafeErrorMessage } from '../../lib/api/cors.js';
 import {
     GEMINI_FLASH_PREVIEW_MODEL_NAME,
@@ -21,6 +21,9 @@ const MAX_LEGAL_SUMMARY_SOURCE_CHARS = 4000;
 const MAX_LEGAL_SUMMARY_OUTPUT_CHARS = 360;
 const MAX_LEGAL_RESULTS_IN_BODY = 3;
 const MAX_WEB_SOURCES_IN_BODY = 3;
+const BASE_PETITION_OUTPUT_TOKENS = 8192;
+const PETITION_OUTPUT_TOKEN_MULTIPLIER = 1.5;
+const PETITION_MAX_OUTPUT_TOKENS = Math.round(BASE_PETITION_OUTPUT_TOKENS * PETITION_OUTPUT_TOKEN_MULTIPLIER);
 
 function formatCaseDetailsForPrompt(caseDetails) {
     if (!caseDetails) return 'Dava kunyesi saglanmadi.';
@@ -639,6 +642,7 @@ export default async function handler(req, res) {
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
     try {
+        await getAuthenticatedUserFromRequest(req);
         const ai = getGeminiClient();
         const params = req.body || {};
         const analysisSummary = normalizeText(params.analysisSummary);
@@ -711,7 +715,7 @@ Saglanan ham verileri, profesyonel, detayli, gerekceli ve dava stratejisi kuran 
         res.json({ text: finalText, usage: credit.usage || null });
     } catch (error) {
         console.error('Generate Petition Error:', error);
-        res.status(500).json({ error: getSafeErrorMessage(error, 'Generate petition API error') });
+        res.status(Number(error?.status) || 500).json({ error: getSafeErrorMessage(error, 'Generate petition API error') });
     }
 }
 
@@ -730,7 +734,10 @@ async function generateWithFallback(ai, contents, systemInstruction) {
                 return await ai.models.generateContent({
                     model,
                     contents,
-                    config: { systemInstruction },
+                    config: {
+                        systemInstruction,
+                        maxOutputTokens: PETITION_MAX_OUTPUT_TOKENS,
+                    },
                 });
             } catch (error) {
                 lastError = error;
@@ -757,4 +764,6 @@ export const __testables = {
     buildIntegratedResearchSection,
     mergeIntegratedResearchIntoPetition,
     petitionUsesResearchEvidence,
+    generateWithFallback,
+    PETITION_MAX_OUTPUT_TOKENS,
 };

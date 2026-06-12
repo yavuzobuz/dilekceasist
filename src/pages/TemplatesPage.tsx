@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
+import { buildJsonAuthHeaders } from '../utils/authHeaders';
 import {
     FileText,
     Search,
@@ -1189,7 +1190,7 @@ export const TemplatesPage: React.FC<TemplatesPageProps> = ({ onBack, onUseTempl
 
         const response = await fetch(`${API_BASE_URL}/api/gemini/rewrite`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: await buildJsonAuthHeaders(),
             body: JSON.stringify({ textToRewrite: enhancementPrompt }),
         });
 
@@ -2413,4 +2414,3 @@ export const TemplatesPage: React.FC<TemplatesPageProps> = ({ onBack, onUseTempl
         </div>
     );
 };
-

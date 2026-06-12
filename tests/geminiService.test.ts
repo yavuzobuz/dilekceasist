@@ -94,7 +94,7 @@ describe('geminiService', () => {
             expect(result.potentialParties).toContain('Davaci');
             expect(result.legalSearchPacket?.primaryDomain).toBe('is_hukuku');
             expect(result.legalSearchPacket?.requiredConcepts).toContain('ise iade');
-            expect(result.legalSearchPacket?.preferredBirimCodes).toContain('H9');
+            expect(result.legalSearchPacket?.preferredBirimCodes).toEqual([]);
             expect(result.legalSearchPacket?.searchVariants?.[0]).toEqual({
                 query: '+"ise iade" +"gecersiz fesih"',
                 mode: 'strict',
@@ -106,6 +106,23 @@ describe('geminiService', () => {
                 query: '+"TCK 188" +"ticaret kasti"',
                 mode: 'strict',
             });
+        });
+
+        it('sends selected user role to the analyze endpoint for role-aware precedent planning', async () => {
+            mockFetch.mockResolvedValueOnce({
+                ok: true,
+                json: () => Promise.resolve({
+                    text: JSON.stringify({
+                        summary: 'Sanik lehine TCK 188 ile TCK 191 ayrimi tartisiliyor.',
+                        potentialParties: ['Sanik'],
+                    }),
+                }),
+            });
+
+            await analyzeDocuments([], 'Sanik savunmasi ve uyusturucu ticareti ayrimi.', '', [], UserRole.Sanik);
+
+            const body = JSON.parse(String(mockFetch.mock.calls[0]?.[1]?.body || '{}'));
+            expect(body.userRole).toBe(UserRole.Sanik);
         });
 
         it('should build a fallback legal search packet when backend response omits it', async () => {

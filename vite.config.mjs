@@ -1,13 +1,12 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { handleApiProxyError } from './lib/devProxyFallback.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-export default defineConfig(({ mode }) => {
-    const env = loadEnv(mode, '.', '');
-
+export default defineConfig(() => {
     return {
         server: {
             port: 3000,
@@ -16,17 +15,10 @@ export default defineConfig(({ mode }) => {
                 '/api': {
                     target: 'http://localhost:3001',
                     changeOrigin: true,
+                    timeout: 600000,
+                    proxyTimeout: 600000,
                     configure: (proxy) => {
-                        proxy.on('error', (_err, _req, res) => {
-                            const message = JSON.stringify({
-                                error: 'Backend API is unreachable. Start `npm run server` or `npm run dev:all`.',
-                            });
-
-                            if (!res.headersSent) {
-                                res.writeHead(502, { 'Content-Type': 'application/json' });
-                            }
-                            res.end(message);
-                        });
+                        proxy.on('error', handleApiProxyError);
                     },
                 },
             },
@@ -38,9 +30,6 @@ export default defineConfig(({ mode }) => {
             host: '0.0.0.0',
         },
         plugins: [react()],
-        define: {
-            'import.meta.env.VITE_GEMINI_API_KEY': JSON.stringify(env.VITE_GEMINI_API_KEY),
-        },
         resolve: {
             alias: {
                 '@': path.resolve(__dirname, '.'),

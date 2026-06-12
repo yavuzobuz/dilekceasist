@@ -4,7 +4,7 @@ import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
 import UTIF from 'utif2';
 import mammoth from 'mammoth';
-import { PetitionType, ChatMessage, UploadedFile, WebSearchResult, AnalysisData, UserRole, CaseDetails, PetitionCategory, PetitionSubcategory, CategoryToSubcategories, SubcategoryToPetitionTypes, CategoryToRoles, ContactInfo, LawyerInfo, type DetailedAnalysis, type LegalSearchPacket } from '../../types';
+import { PetitionType, ChatMessage, WebSearchResult, AnalysisData, UserRole, CaseDetails, PetitionCategory, PetitionSubcategory, CategoryToSubcategories, SubcategoryToPetitionTypes, CategoryToRoles, ContactInfo, LawyerInfo, type DetailedAnalysis, type LegalSearchPacket } from '../../types';
 import { analyzeDocuments, generateSearchKeywords, performWebSearch, generatePetition, streamChatResponse, rewriteText, reviewPetition } from '../../services/geminiService';
 import { ToastContainer, ToastType } from '../../components/Toast';
 import { Header } from '../../components/Header';
@@ -18,6 +18,7 @@ import { Petition, supabase } from '../../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import {
     buildLegalSearchInputs,
+    buildRoleAwareLegalSearchText,
     buildHybridSearchVariants,
     getLegalDocument,
     normalizeLegalSearchResults as normalizeSharedLegalSearchResults,
@@ -32,6 +33,10 @@ import {
     writeTransientStorageItem,
 } from '../utils/transientStorage';
 import { mergeAnalysisData, prepareChatAttachmentsForAnalysis } from '../utils/chatAttachmentProcessing';
+import {
+    addBinaryFileForAnalysis,
+    createBinaryAnalysisAccumulator,
+} from '../utils/tempEncryptedUploads';
 import { buildRetryKeywords, extractContextFromChatHistory, resolveSearchTopicFromMessage } from '../utils/chatSearchContext';
 import { File, FileCode2, FileImage, FileText } from 'lucide-react';
 import { MissingInfoChecklistPanel } from '../../components/MissingInfoChecklistPanel';
@@ -41,19 +46,6 @@ import {
     mergeSpecificsWithChecklist,
 } from '../../components/missingInfoChecklist';
 import type { MissingInfoQuestion } from '../../components/missingInfoChecklist';
-
-// Helper function to convert a File object to a base64 string
-const fileToBase64 = (file: File): Promise<string> => {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.readAsDataURL(file);
-        reader.onload = () => {
-            const base64String = (reader.result as string).split(',')[1];
-            resolve(base64String);
-        };
-        reader.onerror = error => reject(error);
-    });
-};
 
 const parseFunctionCallArgs = (rawArgs: unknown): Record<string, any> => {
     if (!rawArgs) return {};
@@ -512,7 +504,14 @@ const buildAutoLegalSearchText = ({
     userRole?: UserRole;
 }): string => {
     const directPacketSearchText = String(packet?.searchSeedText || '').trim();
-    if (directPacketSearchText) return directPacketSearchText;
+    if (directPacketSearchText) {
+        return buildRoleAwareLegalSearchText(directPacketSearchText, {
+            userRole,
+            legalSearchPacket: packet,
+            fallbackSummary,
+            fallbackKeywords,
+        });
+    }
 
     const packetText = [
         packet?.coreIssue,
@@ -525,12 +524,24 @@ const buildAutoLegalSearchText = ({
         .join(' ')
         .trim();
 
-    if (packetText) return packetText;
+    if (packetText) {
+        return buildRoleAwareLegalSearchText(packetText, {
+            userRole,
+            legalSearchPacket: packet,
+            fallbackSummary,
+            fallbackKeywords,
+        });
+    }
 
     const summaryText = String(fallbackSummary || '').trim();
     const keywordText = Array.isArray(fallbackKeywords) ? fallbackKeywords.join(' ').trim() : '';
 
-    return [summaryText, keywordText].filter(Boolean).join(' ').trim();
+    return buildRoleAwareLegalSearchText([summaryText, keywordText].filter(Boolean).join(' ').trim(), {
+        userRole,
+        legalSearchPacket: packet,
+        fallbackSummary,
+        fallbackKeywords,
+    });
 };
 
 const buildAutoWebSearchKeywords = ({
@@ -1194,6 +1205,7 @@ export default function AlternativeApp() {
             preserveKeywords: [...getPacketKeywordList(activePacket), ...preservedKeywords],
             fallbackSummary: analysisData?.summary || '',
             fallbackKeywords: preservedKeywords,
+            userRole,
         });
         if (!keyword && !normalizedPacket) return [];
 
@@ -1214,6 +1226,7 @@ export default function AlternativeApp() {
                 keyword: hybridKeyword,
                 rawQuery: effectiveRawQuery || hybridKeyword,
                 legalSearchPacket: normalizedPacket,
+                userRole,
                 apiBaseUrl: '',
             });
             const normalizedResults = detailedResult.normalizedResults as AlternativeLegalSearchResult[];
@@ -1269,7 +1282,11 @@ export default function AlternativeApp() {
                 if (enrichedResults.length > 0) {
                     addToast(`${enrichedResults.length} adet emsal karar bulundu!`, 'success');
                 } else {
-                    addToast('Bu konuda emsal karar bulunamadi.', 'info');
+                    const zeroResultMessage = detailedResult.diagnostics.zeroResultMessage;
+                    if (zeroResultMessage && !options?.suppressError) {
+                        setError(zeroResultMessage);
+                    }
+                    addToast(zeroResultMessage || 'Bu konuda emsal karar bulunamadi.', 'info');
                 }
             }
 
@@ -1282,7 +1299,7 @@ export default function AlternativeApp() {
         } finally {
             setIsLegalSearching(false);
         }
-    }, [addToast, analysisData, mergeLegalResults, searchKeywords]);
+    }, [addToast, analysisData, mergeLegalResults, searchKeywords, userRole]);
 
 
     const handleSelectedFiles = useCallback((rawFiles: FileList | null) => {
@@ -1459,7 +1476,9 @@ export default function AlternativeApp() {
         setHasTemplateVariableChanges(false);
 
         try {
-            const allUploadedFiles: UploadedFile[] = [];
+            const binaryAccumulator = createBinaryAnalysisAccumulator();
+            const allUploadedFiles = binaryAccumulator.uploadedFiles;
+            const temporaryEncryptedFiles = binaryAccumulator.temporaryEncryptedFiles;
             let udfContent = '';
             let wordContent = '';
             let plainTextContent = docContent.trim()
@@ -1470,7 +1489,11 @@ export default function AlternativeApp() {
             for (const file of files) {
                 const extension = file.name.split('.').pop()?.toLowerCase();
                 if (extension === 'pdf') {
-                    allUploadedFiles.push({ name: file.name, mimeType: 'application/pdf', data: await fileToBase64(file) });
+                    await addBinaryFileForAnalysis(binaryAccumulator, {
+                        blob: file,
+                        name: file.name,
+                        mimeType: 'application/pdf',
+                    });
                 } else if (extension === 'tif' || extension === 'tiff') {
                     try {
                         const arrayBuffer = await file.arrayBuffer();
@@ -1496,20 +1519,28 @@ export default function AlternativeApp() {
                         imageData.data.set(rgba);
                         ctx.putImageData(imageData, 0, 0);
 
-                        const dataUrl = canvas.toDataURL('image/png');
-                        const base64Data = dataUrl.split(',')[1];
+                        const pngBlob = await new Promise<Blob | null>((resolve) => {
+                            canvas.toBlob(resolve, 'image/png');
+                        });
+                        if (!pngBlob) {
+                            throw new Error('PNG donusturme basarisiz.');
+                        }
 
-                        allUploadedFiles.push({
+                        await addBinaryFileForAnalysis(binaryAccumulator, {
+                            blob: pngBlob,
                             name: file.name,
                             mimeType: 'image/png',
-                            data: base64Data,
                         });
                     } catch (tiffError) {
                         console.error(`Error processing TIFF file ${file.name}:`, tiffError);
                         setError(`TIFF dosyasi islenirken hata: ${file.name}`);
                     }
                 } else if (file.type.startsWith('image/')) {
-                    allUploadedFiles.push({ name: file.name, mimeType: file.type, data: await fileToBase64(file) });
+                    await addBinaryFileForAnalysis(binaryAccumulator, {
+                        blob: file,
+                        name: file.name,
+                        mimeType: file.type,
+                    });
                 } else if (extension === 'udf') {
                     try {
                         const loadedZip = await zip.loadAsync(file);
@@ -1555,7 +1586,7 @@ export default function AlternativeApp() {
             }
 
             const combinedWordText = [wordContent.trim(), plainTextContent.trim()].filter(Boolean).join('\n\n');
-            const result = await analyzeDocuments(allUploadedFiles, udfContent.trim(), combinedWordText);
+      const result = await analyzeDocuments(allUploadedFiles, udfContent.trim(), combinedWordText, temporaryEncryptedFiles, userRole);
             setAnalysisData(result);
             if (result.caseDetails) {
                 setCaseDetails(prev => ({ ...prev, ...result.caseDetails }));
@@ -1685,6 +1716,7 @@ export default function AlternativeApp() {
                 packet: analysisData?.legalSearchPacket,
                 fallbackSummary: analysisData?.summary || '',
                 fallbackKeywords: finalKeywords,
+                userRole,
             });
             await runLegalSearch(rawSearchQuery, { legalSearchPacket: analysisData?.legalSearchPacket });
             addToast('Anahtar kelimeler oluturuldu!', 'success');
@@ -1760,6 +1792,7 @@ export default function AlternativeApp() {
             packet: activePacket,
             fallbackSummary: analysisData?.summary || '',
             fallbackKeywords: effectiveKeywords,
+            userRole,
         });
 
         if (!rawSearchQuery && effectiveKeywords.length === 0) {
@@ -2165,14 +2198,17 @@ export default function AlternativeApp() {
 
                     if (
                         preparedAttachments.uploadedFiles.length > 0
+                        || preparedAttachments.temporaryEncryptedFiles.length > 0
                         || preparedAttachments.udfTextContent
                         || preparedAttachments.wordTextContent
                     ) {
-                        const chatAnalysis = await analyzeDocuments(
-                            preparedAttachments.uploadedFiles,
-                            preparedAttachments.udfTextContent,
-                            preparedAttachments.wordTextContent
-                        );
+          const chatAnalysis = await analyzeDocuments(
+            preparedAttachments.uploadedFiles,
+            preparedAttachments.udfTextContent,
+            preparedAttachments.wordTextContent,
+            preparedAttachments.temporaryEncryptedFiles,
+            userRole
+          );
                         mergedAnalysisData = mergeAnalysisData(mergedAnalysisData, chatAnalysis);
                         mergedAnalysisSummary = mergedAnalysisData?.summary?.trim() || '';
                         setAnalysisData(mergedAnalysisData);
@@ -3705,7 +3741,24 @@ export default function AlternativeApp() {
                                                 )}
                                                 {legalSearchResults.length > 0 && (
                                                     <div className="space-y-4">
-                                                        {legalSearchResults.map((result, index) => (
+                                                        {legalSearchResults.map((result, index) => {
+                                                            const score = typeof result.relevanceScore === 'number'
+                                                                ? Math.round(result.relevanceScore)
+                                                                : null;
+                                                            const contentFitScore = typeof result.contentFitScore === 'number'
+                                                                ? Math.round(result.contentFitScore)
+                                                                : null;
+                                                            const factPatternFitScore = typeof result.factPatternFitScore === 'number'
+                                                                ? Math.round(result.factPatternFitScore)
+                                                                : null;
+                                                            const favorableScore = typeof result.favorableApplicabilityScore === 'number'
+                                                                ? Math.round(result.favorableApplicabilityScore)
+                                                                : null;
+                                                            const directionLabel = result.precedentDirection
+                                                                ? String(result.precedentDirection).toUpperCase()
+                                                                : '';
+
+                                                            return (
                                                             <button
                                                                 key={`${result.title}-${index}`}
                                                                 onClick={() => openDecisionModal(result, index)}
@@ -3713,12 +3766,36 @@ export default function AlternativeApp() {
                                                             >
                                                                 <div className="flex items-start justify-between gap-3 mb-2">
                                                                     <p className="text-sm font-semibold text-white">{result.title}</p>
-                                                                    {typeof result.relevanceScore === 'number' && (
+                                                                    {score !== null && (
                                                                         <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">
-                                                                            Skor: {Math.round(result.relevanceScore)}/100
+                                                                            Skor: {score}/100
                                                                         </span>
                                                                     )}
                                                                 </div>
+                                                                {(contentFitScore !== null || factPatternFitScore !== null || favorableScore !== null || directionLabel) && (
+                                                                    <div className="flex flex-wrap gap-2 mb-2 text-[11px] font-semibold">
+                                                                        {contentFitScore !== null && (
+                                                                            <span className="px-2 py-0.5 rounded border border-sky-500/30 bg-sky-500/10 text-sky-200">
+                                                                                Icerik: {contentFitScore}
+                                                                            </span>
+                                                                        )}
+                                                                        {factPatternFitScore !== null && (
+                                                                            <span className="px-2 py-0.5 rounded border border-amber-500/30 bg-amber-500/10 text-amber-100">
+                                                                                Olay: {factPatternFitScore}
+                                                                            </span>
+                                                                        )}
+                                                                        {favorableScore !== null && (
+                                                                            <span className="px-2 py-0.5 rounded border border-emerald-500/30 bg-emerald-500/10 text-emerald-200">
+                                                                                Lehe: {favorableScore}
+                                                                            </span>
+                                                                        )}
+                                                                        {directionLabel && (
+                                                                            <span className="px-2 py-0.5 rounded border border-white/10 bg-white/5 text-gray-200">
+                                                                                {directionLabel}
+                                                                            </span>
+                                                                        )}
+                                                                    </div>
+                                                                )}
                                                                 <p className="text-xs text-gray-400 mb-2">
                                                                     {result.daire ? `${result.daire} ` : ''}
                                                                     {result.esasNo ? `E. ${result.esasNo} ` : ''}
@@ -3731,7 +3808,8 @@ export default function AlternativeApp() {
                                                                     </p>
                                                                 )}
                                                             </button>
-                                                        ))}
+                                                            );
+                                                        })}
                                                     </div>
                                                 )}
                                             </div>

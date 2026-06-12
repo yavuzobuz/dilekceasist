@@ -4,6 +4,7 @@ import { __testables } from '../lib/legal/simpleBedestenService.js';
 
 const {
     buildDocumentRerankSignals,
+    computeSimpleResultRelevanceScore,
     scoreDocumentAgainstSignals,
     passesStrictQueryPrecisionGate,
     assessSimpleQuality,
@@ -14,6 +15,43 @@ const normalizeConcepts = (values) =>
         .map((value) => String(value || '').toLocaleLowerCase('tr-TR'));
 
 describe('fact-pattern acceptance', () => {
+    it('keeps procedural-heavy drug trade results below high content fit without factual anchors', () => {
+        const proceduralResult = {
+            source: 'yargitay',
+            daire: '10. Ceza Dairesi',
+            title: '10. Ceza Dairesi 2021/17099 E. 2025/9847 K.',
+            summaryText: 'UyuÅŸturucu madde ticareti yapma suÃ§unda temyiz istemi, temyiz sebepleri ve esastan ret degerlendirilmis; TCK 188 uygulanmistir.',
+            contentScore: 711,
+            contentMatchedQueryCore: ['uyusturucu madde'],
+            contentMatchedSubstantive: ['tck 188'],
+            matchedRequiredConcepts: ['uyusturucu madde'],
+            contentProceduralHits: ['temyiz istemi', 'temyiz sebepleri', 'esastan reddi'],
+        };
+
+        const factualResult = {
+            ...proceduralResult,
+            summaryText: 'Fiziki takip, tanik beyanlari, paketleme materyali ve metamfetamin ele gecirilmesi birlikte degerlendirilerek TCK 188 kapsaminda uyusturucu madde ticareti tartisilmistir.',
+            contentMatchedFactPattern: ['fiziki takip', 'paketleme', 'tanik beyanlari'],
+            matchedEvidenceConcepts: ['metamfetamin', 'paketleme'],
+            contentProceduralHits: ['temyiz istemi'],
+        };
+
+        const proceduralScore = computeSimpleResultRelevanceScore({
+            result: proceduralResult,
+            primaryDomain: 'ceza',
+            targetBirimCodes: ['C10'],
+        });
+        const factualScore = computeSimpleResultRelevanceScore({
+            result: factualResult,
+            primaryDomain: 'ceza',
+            targetBirimCodes: ['C10'],
+        });
+
+        expect(proceduralScore).toBeLessThanOrEqual(76);
+        expect(factualScore).toBeGreaterThan(proceduralScore);
+        expect(factualScore).toBeGreaterThanOrEqual(90);
+    });
+
     it('penalizes procedural shell documents that only repeat the offense label', () => {
         const signals = {
             phraseSignals: ['uyusturucu madde ticareti'],

@@ -1,7 +1,7 @@
 import { Type } from '@google/genai';
 import {
+    GEMINI_CREDENTIALS_CONFIGURED,
     GEMINI_FLASH_PREVIEW_MODEL_NAME,
-    GEMINI_LEGAL_QUERY_EXPANSION_API_KEY,
     getGeminiClient,
 } from './_shared.js';
 import {
@@ -16,10 +16,13 @@ import {
     normalizeMatchText,
     toAsciiSearchText,
 } from '../../lib/legal/legalDomainProfiles.js';
+import {
+    getLegalPartyRoleOutcomeTerms,
+    resolveLegalPartyRoleTarget,
+} from '../../lib/legal/legal-party-roles.js';
 
 const MODEL_NAME =
     process.env.GEMINI_LEGAL_SEARCH_MODEL_NAME ||
-    process.env.VITE_GEMINI_LEGAL_SEARCH_MODEL_NAME ||
     GEMINI_FLASH_PREVIEW_MODEL_NAME;
 
 const DEFAULT_DOMAIN_PROFILE_ID = 'genel_hukuk';
@@ -113,7 +116,8 @@ const TERMINOLOGY_GLOSSARY = [
     'trafik kazasi tazminat -> haksiz fiilden tazminat + destekten yoksun kalma',
     'dolandiricilik / dolandirildi -> nitelikli dolandiricilik + hileli davranis',
     'hakaret etti -> kamu gorevlisine hakaret veya hakaret sucu',
-    'uyusturucu yakalandi -> uyusturucu madde ticareti veya kullanmak icin bulundurma',
+    'uyusturucu ticareti / TCK 188 / paketleme / hassas terazi -> uyusturucu madde ticareti + ticaret kasti',
+    'kisisel kullanim / TCK 191 / kullanmak icin bulundurma acikca yaziyorsa -> kullanmak icin bulundurma + TCK 191',
     'hirsizlik -> hirsizlik sucu + nitelikli hirsizlik',
     'imar cezasi / kacak yapi -> imar para cezasi + ruhsatsiz yapi + yikim karari',
     'ruhsat iptal edildi -> ruhsat iptali + idari islemin iptali',
@@ -180,6 +184,16 @@ const LOWER_COURT_HINTS = ['emsal', 'bam', 'bolge adliye', 'ilk derece', 'yerel 
 const DOCUMENT_STYLE_STRONG_HINTS = /(sayin (mahkeme|ilgili merci)|arz ve talep|arz ederim|talep olunur|dilekce|iddianame|sorusturma evraki|isbu|sozlesme metni)/;
 const DOCUMENT_STYLE_SOFT_HINTS = /(hukuki dayanak|huzurdaki|muhatap|istem sonucu|sonuc ve talep|ekli belgeler)/;
 const CONCEPT_NOISE_WORDS = /\b(davasi|dava|talebi|karari|karar|sucu|uyusmazligi|kosullari|nedeniyle|hali|halinde|istemi|dayali)\b/gi;
+const SEARCH_QUERY_META_NOISE_REGEX = /\b(?:(?:sanik|supheli|mudafii|davaci|davali|magdur)\s+lehine\s+emsal\s+karar\s+aramasi\s+talep\s+etmistir|(?:sanik|supheli|mudafii|davaci|davali|magdur)\s+lehine\s+emsal\s+karar(?:\s+(?:ara|aramasi|arar\s+misin|ararmisin|bul|bulun))?|emsal\s+karar\s+(?:ara|aramasi|arar\s+misin|ararmisin|bul|bulun)|karar\s+aramasi\s+talep(?:\s+etmistir)?|belge\s+saglanmadigi\s+icin\s+tespit\s+edilemedi|tespit\s+edilemedi|isnat\s+edilen\s+sucun\s+unsurlari|dosya\s+ozetine\s+gore|dosya\s+kapsamina\s+gore|anladigim\s+kadariyla|web\s+aramasi|arama\s+yap|karar\s+ara|bunu\s+arastir)\b/gi;
+const GENERIC_SEARCH_QUERY_KEYS = new Set([
+    'isnat edilen sucun unsurlari',
+    'sucun unsurlari',
+    'belge saglanmadigi icin tespit edilemedi',
+    'tespit edilemedi',
+    'sanik lehine emsal karar',
+    'emsal karar',
+    'karar metni',
+]);
 const GENERIC_CONCEPT_KEYS = new Set([
     'alacak',
     'tazminat',
@@ -196,6 +210,10 @@ const GENERIC_CONCEPT_KEYS = new Set([
     'uyusmazlik',
     'uyusmazligi',
 ]);
+const SEARCH_CONCEPT_FORBIDDEN_REGEX = /\b(ceza\s+dairesi|hukuk\s+dairesi|ceza\s+genel\s+kurulu|hukuk\s+genel\s+kurulu|danistay|danıştay|yargitay|yargıtay|bolge\s+adliye|bölge\s+adliye|bam)\b/i;
+const DRUG_POSSESSION_DEFENSE_REGEX = /\b(tck\s*191|191\.?\s*madde|kullanmak\s+icin|kisisel\s+kullanim|kişisel\s+kullanım|kullanim\s+siniri|kullanım\s+sınırı|sadece\s+kullanim|sadece\s+kullanım)\b/i;
+const DRUG_TRADE_CONTEXT_REGEX = /\b(tck\s*188|188\/3|uyusturucu\s+madde\s+ticareti|uyuşturucu\s+madde\s+ticareti|ticaret\s+kasti|ticaret\s+kastı|paketleme|hassas\s+terazi|satis|satış|satmak|ele\s+gecirilen\s+miktar|ele\s+geçirilen\s+miktar)\b/i;
+const DRUG_POSSESSION_CONCEPT_REGEX = /\b(tck\s*191|191\.?\s*madde|kullanmak\s+icin|kisisel\s+kullanim|kişisel\s+kullanım|kullanim\s+siniri|kullanım\s+sınırı|sadece\s+kullanim|sadece\s+kullanım)\b/i;
 const EVIDENCE_SIGNAL_REGEX = /\b(rapor|tutanak|kamera|goruntu|mesaj|whatsapp|hts|log|imei|adres|tarih|miktar|bedel|fatura|irsaliye|dekont|hesap hareket|paket|paketlen|paketleme|paketlenmis|terazi|marka|uygulama|app|ekran|foto|bilirki|adli tip|tanik|beyan|kayit|kayitlar|kayitlari|defter|kagit|sarma|folyo|satis materyali|satis materyalleri|puantaj|bordro|bordrosu|bordrolar|giris cikis|nakit|nakit para|makbuz|tebligat|teblig|ihtar|ihtarname|sozlesme metni|kira sozlesmesi|tapu kaydi|veraset|noter|noterlik|imza cirografisi|parmak izi|dna|genetik|otopsi|ameliyat notu|muayene|recete|epikriz|polise|sigorta policesi|hasar dosyasi|eksper|ekspertiz|kiymet takdir|ihale tutanagi|sira cetveli|odeme emri|icra dosyasi|haciz tutanagi|ticaret sicil|esas sozlesme|genel kurul tutanagi|ortaklar sozlesmesi|cari hesap ekstresi|sevk irsaliyesi|banka hesap dokumu|kadastro|aplikasyon|imar plani|insaat ruhsati|yapi kullanma izni|kooperatif uyelik|satis vaadi|bilirkisi|uzman gorusu)\b/i;
 const EVIDENCE_CORE_HINT_REGEX = /(hukuka aykiri delil|delilin hukuka uygunlugu|delil degeri|delilin degerlendirilmesi|arama islemi usulsuzlugu|usulsuz arama|elkoyma|el koyma|yasak delil)/i;
 const LONG_FACT_HINTS = /(olay|vakia|ayrintili|beyanlar|evrak|kayitlar|birlikte degerlendir|surec|kapsaminda)/;
@@ -205,8 +223,7 @@ const STRUCTURED_JSON_RETRY_DELAYS_MS = [350, 900];
 const SOURCE_MISMATCH_WARNING_REASON = 'source_target_domain_mismatch';
 const QUERY_EXPANSION_MODEL_NAME =
     process.env.GEMINI_LEGAL_QUERY_EXPANSION_MODEL_NAME ||
-    process.env.VITE_GEMINI_LEGAL_QUERY_EXPANSION_MODEL_NAME ||
-    'gemini-2.5-flash';
+    'gemini-2.5-pro';
 const QUERY_EXPANSION_MIN_VARIANTS = 5;
 const QUERY_EXPANSION_MAX_VARIANTS = 10;
 
@@ -274,8 +291,14 @@ const safeJsonParse = (raw = '') => {
     }
 };
 
-const compactConceptPhrase = (value = '') =>
+const cleanSearchInstructionNoise = (value = '') =>
     normalizeDisplayText(value)
+        .replace(SEARCH_QUERY_META_NOISE_REGEX, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+const compactConceptPhrase = (value = '') =>
+    cleanSearchInstructionNoise(value)
         .replace(CONCEPT_NOISE_WORDS, ' ')
         .replace(/\s+/g, ' ')
         .trim()
@@ -360,8 +383,10 @@ const isNoisyConcept = (value = '') => {
     const normalized = normalizeDisplayText(value);
     const normalizedKey = normalizeMatchText(normalized);
     if (!normalized || normalized.length < 3) return true;
+    if (SEARCH_CONCEPT_FORBIDDEN_REGEX.test(normalized)) return true;
     if (DATE_ONLY_REGEX.test(normalized)) return true;
     if (DIGITS_ONLY_REGEX.test(normalized)) return true;
+    if (GENERIC_SEARCH_QUERY_KEYS.has(normalizedKey)) return true;
     if (GENERIC_CONCEPT_KEYS.has(normalizedKey)) return true;
     return false;
 };
@@ -380,6 +405,36 @@ const normalizeConceptList = (values = [], limit = MAX_RETRIEVAL_CONCEPTS) => {
     }
 
     return cleaned;
+};
+
+const hasExplicitDrugPossessionDefenseIntent = (...texts) =>
+    texts.some((text) => DRUG_POSSESSION_DEFENSE_REGEX.test(normalizeDisplayText(text || '')));
+
+const shouldSuppressDrugPossessionConcepts = ({ primaryDomain = '', rawText = '', plan = {} } = {}) => {
+    if (normalizeDomainId(primaryDomain || plan?.primaryDomain || plan?.legalArea || '', '') !== 'ceza') return false;
+    const intentText = normalizeDisplayText(rawText || '');
+    if (!DRUG_TRADE_CONTEXT_REGEX.test(intentText)) return false;
+    if (hasExplicitDrugPossessionDefenseIntent(intentText)) return false;
+    return true;
+};
+
+const filterDrugPossessionConcepts = (values = [], { suppress = false, warnings = [], bucket = 'concepts', attempt = 1 } = {}) => {
+    const next = [];
+    for (const value of Array.isArray(values) ? values : []) {
+        const normalized = normalizeDisplayText(value);
+        if (suppress && DRUG_POSSESSION_CONCEPT_REGEX.test(normalized)) {
+            appendValidationWarning(warnings, {
+                term: normalized,
+                from: bucket,
+                to: 'suppressed',
+                reason: 'explicit_tck191_intent_missing',
+                attempt,
+            });
+            continue;
+        }
+        next.push(value);
+    }
+    return next;
 };
 
 const normalizeWarningBucket = (value = '') => normalizeDisplayText(value || '').trim() || 'unknown';
@@ -520,6 +575,57 @@ const normalizeLowerCourtMentionMode = (value = '') => {
     return 'none';
 };
 
+const buildReaderTaskForUserRole = ({
+    userRole = '',
+    rawText = '',
+    primaryDomain = '',
+} = {}) => {
+    const resolved = resolveLegalPartyRoleTarget({
+        userRole,
+        contextText: rawText,
+        primaryDomain,
+    });
+    const outcomeTerms = getLegalPartyRoleOutcomeTerms(resolved.target).slice(0, 4).join(', ');
+
+    if (resolved.target === 'defense') {
+        return `Lehe/savunma odakli emsal aramasi yap; ${outcomeTerms || 'beraat, delil yetersizligi ve vasif degisikligi'} gibi kurtarici sonuc ve ilkeleri hedefle.`;
+    }
+    if (resolved.target === 'claimant') {
+        return `Talebi destekleyen emsal aramasi yap; ${outcomeTerms || 'kabul, mahkumiyet, tazminat veya alacagin tahsili'} gibi olumlu sonuc ve ilkeleri hedefle.`;
+    }
+    if (resolved.target === 'respondent') {
+        return `Savunan taraf lehine emsal aramasi yap; ${outcomeTerms || 'ret, borclu olunmadigi veya takibin iptali'} gibi sonuc ve ilkeleri hedefle.`;
+    }
+    return 'Secili taraf rolune uygun, taraf hedefini koruyan emsal aramasi yap.';
+};
+
+const applyUserRoleToReaderProfile = ({
+    readerProfile = null,
+    userRole = '',
+    rawText = '',
+} = {}) => {
+    const role = normalizeDisplayText(userRole).slice(0, 80).trim();
+    if (!role) return readerProfile;
+
+    const baseProfile = readerProfile && typeof readerProfile === 'object' ? readerProfile : {};
+    const cleanedText = normalizeDisplayText(baseProfile.cleanedText || rawText);
+    const primaryDomainHint = normalizePrimaryDomain(
+        baseProfile.primaryDomainHint || inferPrimaryDomainFromText(cleanedText || rawText)
+    );
+
+    return {
+        ...baseProfile,
+        cleanedText,
+        primaryDomainHint,
+        role: normalizeDisplayText(baseProfile.role || role).slice(0, 80).trim(),
+        task: normalizeDisplayText(baseProfile.task || buildReaderTaskForUserRole({
+            userRole: role,
+            rawText: cleanedText || rawText,
+            primaryDomain: primaryDomainHint,
+        })).slice(0, 240).trim(),
+    };
+};
+
 const normalizeReaderProfile = ({ rawText = '', parsed = {} } = {}) => {
     const normalizedRawText = normalizeDisplayText(rawText);
     const cleanedCandidate = normalizeDisplayText(parsed?.cleanedText || parsed?.focusText || parsed?.distilledText || '');
@@ -541,6 +647,8 @@ const normalizeReaderProfile = ({ rawText = '', parsed = {} } = {}) => {
         queryModeHint,
         lowerCourtMentionMode,
         ignoredPhrases,
+        role: normalizeDisplayText(parsed?.role || parsed?.partyRole || parsed?.userRole || '').slice(0, 80).trim(),
+        task: normalizeDisplayText(parsed?.task || parsed?.searchTask || parsed?.goal || '').slice(0, 240).trim(),
         reasoning: normalizeDisplayText(parsed?.reasoning || ''),
     };
 };
@@ -784,7 +892,7 @@ const shouldApplyPlanReview = ({ scoutProfile = {}, plan = {}, validationWarning
 };
 
 const tokenizeForClause = (value = '') =>
-    normalizeDisplayText(value)
+    cleanSearchInstructionNoise(value)
         .split(/\s+/)
         .map((item) => item.trim())
         .filter((item) => item.length >= 3 && !SEARCH_STOPWORDS.has(normalizeMatchText(item)));
@@ -1064,11 +1172,19 @@ const normalizePlanPayload = ({ rawText = '', preferredSource = 'all', parsed = 
         allowEvidenceAsCore,
         attempt,
     });
+    const suppressDrugPossession = shouldSuppressDrugPossessionConcepts({
+        primaryDomain,
+        rawText: normalizedRawText,
+        plan: parsed,
+    });
     const isCezaLongFact = queryMode === 'long_fact' && primaryDomain === 'ceza' && !allowEvidenceAsCore;
     const retrievalLimit = isCezaLongFact ? CEZA_LONG_FACT_MAX_RETRIEVAL_CONCEPTS : MAX_RETRIEVAL_CONCEPTS;
     const fullRetrievalConcepts = conceptBuckets.retrievalConcepts.length > 0
         ? conceptBuckets.retrievalConcepts
-        : normalizeConceptList([coreIssue], MAX_RETRIEVAL_CONCEPTS);
+        : normalizeConceptList([
+            ...conceptBuckets.supportConcepts.slice(0, 3),
+            coreIssue,
+        ], MAX_RETRIEVAL_CONCEPTS);
     const retrievalConcepts = dedupeByMatchKey(fullRetrievalConcepts, retrievalLimit);
     const overflowRetrievalConcepts = fullRetrievalConcepts.slice(retrievalLimit);
     const normalizationWarnings = Array.isArray(conceptBuckets.validationWarnings)
@@ -1087,34 +1203,35 @@ const normalizePlanPayload = ({ rawText = '', preferredSource = 'all', parsed = 
         ...conceptBuckets.supportConcepts,
         ...overflowRetrievalConcepts,
     ], MAX_SUPPORT_CONCEPTS);
-    const evidenceConcepts = conceptBuckets.evidenceConcepts;
+    const filteredRetrievalConcepts = filterDrugPossessionConcepts(retrievalConcepts, {
+        suppress: suppressDrugPossession,
+        warnings: normalizationWarnings,
+        bucket: 'retrievalConcepts',
+        attempt,
+    });
+    const filteredSupportConcepts = filterDrugPossessionConcepts(supportConcepts, {
+        suppress: suppressDrugPossession,
+        warnings: normalizationWarnings,
+        bucket: 'supportConcepts',
+        attempt,
+    });
+    const evidenceConcepts = filterDrugPossessionConcepts(conceptBuckets.evidenceConcepts, {
+        suppress: suppressDrugPossession,
+        warnings: normalizationWarnings,
+        bucket: 'evidenceConcepts',
+        attempt,
+    });
     const negativeConcepts = normalizeConceptList(parsed?.negativeConcepts || [], MAX_NEGATIVE_CONCEPTS);
     const targetSources = inferTargetSources({ preferredSource, primaryDomain, rawText: normalizedRawText, parsed });
-    const optionalBirimCodes = normalizeBirimCodes([
-        ...(Array.isArray(parsed?.optionalBirimCodes) ? parsed.optionalBirimCodes : []),
-        ...(Array.isArray(parsed?.birimCodes) ? parsed.birimCodes : []),
-        // Domain fallback: AI optionalBirimCodes birakmissa domain'den kodlari al
-        ...(() => {
-            if (Array.isArray(parsed?.optionalBirimCodes) && parsed.optionalBirimCodes.length > 0) return [];
-            const DOMAIN_DEFAULT_BIRIM_CODES = {
-                is_hukuku: ['H9', 'H22'],
-                icra: ['H12'],
-                aile: ['H2'],
-                ticaret: ['H11', 'H19'],
-                borclar: ['H3', 'H6'],
-                gayrimenkul: ['H14'],
-            };
-            return DOMAIN_DEFAULT_BIRIM_CODES[String(primaryDomain || '').trim().toLowerCase()] || [];
-        })(),
-    ]);
+    const optionalBirimCodes = [];
     const secondaryDomains = dedupeByMatchKey(Array.isArray(parsed?.secondaryDomains) ? parsed.secondaryDomains : [], 2)
         .map((value) => normalizeDomainId(value, ''))
         .filter((value) => value && value !== primaryDomain);
     const searchQuery = buildSearchQuery({
         queryMode,
         coreIssue,
-        retrievalConcepts,
-        supportConcepts,
+        retrievalConcepts: filteredRetrievalConcepts,
+        supportConcepts: filteredSupportConcepts,
         fallback: normalizedRawText,
     });
 
@@ -1133,8 +1250,8 @@ const normalizePlanPayload = ({ rawText = '', preferredSource = 'all', parsed = 
     const searchRounds = buildSearchRounds({
         queryMode,
         coreIssue,
-        retrievalConcepts,
-        supportConcepts,
+        retrievalConcepts: filteredRetrievalConcepts,
+        supportConcepts: filteredSupportConcepts,
         searchQuery,
     });
     const flattenedSearch = flattenSearchRounds(searchRounds);
@@ -1153,14 +1270,14 @@ const normalizePlanPayload = ({ rawText = '', preferredSource = 'all', parsed = 
         searchClauses: flattenedSearch.searchClauses,
         queryVariantsTurkish: flattenedSearch.queryVariantsTurkish,
         queryVariantsAscii: flattenedSearch.queryVariantsAscii,
-        keywords: retrievalConcepts,
-        retrievalConcepts,
-        requiredConcepts: retrievalConcepts,
-        supportConcepts,
+        keywords: filteredRetrievalConcepts,
+        retrievalConcepts: filteredRetrievalConcepts,
+        requiredConcepts: filteredRetrievalConcepts,
+        supportConcepts: filteredSupportConcepts,
         evidenceConcepts,
         negativeConcepts,
-        canonicalRequiredConcepts: retrievalConcepts,
-        canonicalSupportConcepts: supportConcepts,
+        canonicalRequiredConcepts: filteredRetrievalConcepts,
+        canonicalSupportConcepts: filteredSupportConcepts,
         targetSources,
         sourceTargets: targetSources,
         sourceReason: normalizeDisplayText(parsed?.sourceReason || inferSourceReason({ primaryDomain, targetSources })),
@@ -1197,6 +1314,11 @@ const validateAndRepairPlan = ({ plan = {}, rawText = '', attempt = 1 } = {}) =>
     const supportCandidates = normalizeConceptList(plan?.supportConcepts || [], MAX_SUPPORT_CONCEPTS + MAX_RETRIEVAL_CONCEPTS);
     const evidenceCandidates = normalizeConceptList(plan?.evidenceConcepts || [], MAX_EVIDENCE_CONCEPTS + MAX_RETRIEVAL_CONCEPTS);
     const negativeConcepts = normalizeConceptList(plan?.negativeConcepts || [], MAX_NEGATIVE_CONCEPTS);
+    const suppressDrugPossession = shouldSuppressDrugPossessionConcepts({
+        primaryDomain: plan?.primaryDomain,
+        rawText,
+        plan,
+    });
     const retrievalPool = [];
     const nextRetrieval = [];
     const nextSupport = [];
@@ -1304,11 +1426,36 @@ const validateAndRepairPlan = ({ plan = {}, rawText = '', attempt = 1 } = {}) =>
         }
     }
 
+    let finalRetrieval = filterDrugPossessionConcepts(nextRetrieval, {
+        suppress: suppressDrugPossession,
+        warnings: validationWarnings,
+        bucket: 'retrievalConcepts',
+        attempt,
+    });
+    const finalSupport = filterDrugPossessionConcepts(nextSupport, {
+        suppress: suppressDrugPossession,
+        warnings: validationWarnings,
+        bucket: 'supportConcepts',
+        attempt,
+    });
+    const finalEvidence = filterDrugPossessionConcepts(nextEvidence, {
+        suppress: suppressDrugPossession,
+        warnings: validationWarnings,
+        bucket: 'evidenceConcepts',
+        attempt,
+    });
+
+    if (finalRetrieval.length === 0 && suppressDrugPossession) {
+        ['uyusturucu madde ticareti', 'tck 188', 'ticaret kasti'].forEach((concept) => {
+            pushUniqueConcept(finalRetrieval, concept, { limit: retrievalLimit });
+        });
+    }
+
     const searchQuery = buildSearchQuery({
         queryMode: plan?.queryMode,
         coreIssue: plan?.coreIssue,
-        retrievalConcepts: nextRetrieval,
-        supportConcepts: nextSupport,
+        retrievalConcepts: finalRetrieval,
+        supportConcepts: finalSupport,
         fallback: normalizeDisplayText(rawText || plan?.searchQuery || plan?.coreIssue),
     });
 
@@ -1327,8 +1474,8 @@ const validateAndRepairPlan = ({ plan = {}, rawText = '', attempt = 1 } = {}) =>
     const searchRounds = buildSearchRounds({
         queryMode: plan?.queryMode,
         coreIssue: plan?.coreIssue,
-        retrievalConcepts: nextRetrieval,
-        supportConcepts: nextSupport,
+        retrievalConcepts: finalRetrieval,
+        supportConcepts: finalSupport,
         searchQuery,
     });
     const flattenedSearch = flattenSearchRounds(searchRounds);
@@ -1345,14 +1492,14 @@ const validateAndRepairPlan = ({ plan = {}, rawText = '', attempt = 1 } = {}) =>
             searchClauses: flattenedSearch.searchClauses,
             queryVariantsTurkish: flattenedSearch.queryVariantsTurkish,
             queryVariantsAscii: flattenedSearch.queryVariantsAscii,
-            keywords: nextRetrieval,
-            retrievalConcepts: nextRetrieval,
-            requiredConcepts: nextRetrieval,
-            supportConcepts: nextSupport,
-            evidenceConcepts: dedupeByMatchKey(nextEvidence, MAX_EVIDENCE_CONCEPTS),
+            keywords: finalRetrieval,
+            retrievalConcepts: finalRetrieval,
+            requiredConcepts: finalRetrieval,
+            supportConcepts: finalSupport,
+            evidenceConcepts: dedupeByMatchKey(finalEvidence, MAX_EVIDENCE_CONCEPTS),
             negativeConcepts,
-            canonicalRequiredConcepts: nextRetrieval,
-            canonicalSupportConcepts: nextSupport,
+            canonicalRequiredConcepts: finalRetrieval,
+            canonicalSupportConcepts: finalSupport,
         },
         validationWarnings,
         isValid: validationWarnings.length === 0,
@@ -1488,20 +1635,34 @@ const buildSourceRules = () => [
     '- uyap sadece kullanici acikca BAM, istinaf, yerel mahkeme emsali, alt derece emsali veya UYAP karari istediginde eklenir.',
     '- Olay anlatiminda yerel mahkeme, ilk derece, istinaf sureci veya onceki karar gecmesi tek basina uyap secme nedeni degildir.',
     '- sourceTargets alani, Yargi MCP tarafindaki court_types aday havuzunu belirler; tek ana alan varsa gereksiz ikinci yuksek mahkeme ekleme.',
-    '- optionalBirimCodes alanini yalnizca alan cok netse doldur; yoksa bos birak.',
+    '- optionalBirimCodes alani daire secimi icin kullanilmaz; her zaman bos birak.',
     '- Kullanici acik kaynak secmedikce alakasiz ikinci yuksek mahkeme ekleme.',
 ].join('\n');
 
 const buildSemanticSearchFieldRules = () => [
     'searchQuery alani Yargi MCPdeki initial_keyword rolunu tasir; ham kelime filtresi gibi dusun ve 1-3 cekirdek terimi virgulle ayir.',
     'searchQuery yalniz retrievalConcepts icindeki en guclu 2-3 hukuki omurgadan kurulur; supportConcepts ancak zorunluysa tek bir ek destek olarak girer.',
+    'searchQuery ve searchClauses Bedestene gidecek arama anahtaridir; kullanici talimati, cevap metni, dosya ozeti veya arama komutu degildir.',
+    'Arama alanlarina "emsal karar ara", "sanik lehine emsal", "belge saglanmadigi icin tespit edilemedi", "dosya ozetine gore" gibi meta/cevap kaliplarini ASLA yazma.',
+    'Alt tur hassasiyeti: somut hukuki alt turu koru; suc/kurum/sozlesme tipi veya madde netse searchQuery ve ilk searchClauses varyanti bunu tasimali.',
+    'Kardes veya daha genis kavramlara yalniz dar alt turla sonuc bulunamazsa genisleme stratejisi olarak gec; ilk arama varyantinda alt turu daha genis aile kavramiyla degistirme.',
     'KRITIK KURAL: Halk agzi, gundelik anlatim, sokak dili veya serbest ifade bicimlerini retrievalConcepts, searchQuery ve coreIssue alanlarina ham haliyle koyma. Bu kurali ihlal eden plan HATALIDIR.',
     'Bu tip ifadeleri MUTLAKA resmi hukuk terminolojisine cevir. Kullanicinin kelimelerini kopyalama, Yargitay kararlarinda gecen resmi hukuki kavramlari kullan.',
-    'searchQuery alaninda tam cumle, olay ozeti, paragraf, soru cumlesi veya mi/mi ekli dogal dil ifade kullanma.',
-    'Ornek dogru searchQuery: fazla mesai, 45 saat; askerlik feshi, kidem tazminati; uyusturucu madde ticareti, kullanmak icin bulundurma; menfi tespit, bedelsiz bono; ayipli mal, sozlesmeden donme; muvazaali devir, katilma alacagi; fiil ehliyetsizligi, vasiyetnamenin iptali.',
+    'searchQuery alaninda tam cumle, olay ozeti, paragraf, soru cumlesi, mi/mi ekli dogal dil ifade, daire/chamber adi veya hedef daire stratejisi kullanma.',
+    'Ornek dogru searchQuery: fazla mesai, 45 saat; askerlik feshi, kidem tazminati; uyusturucu madde ticareti, ticaret kasti; menfi tespit, bedelsiz bono; ayipli mal, sozlesmeden donme; muvazaali devir, katilma alacagi; fiil ehliyetsizligi, vasiyetnamenin iptali.',
+    'Ceza long_fact ornek searchClauses: "uyusturucu madde ticareti ticaret kasti", "ticaret kastinin ispatlanamamasi delil yetersizligi", "suc vasfinin belirlenmesi supheden sanik yararlanir". TCK 191/kullanmak icin bulundurma sadece ham metin bunu acikca tartisiyorsa yazilir.',
     'semanticQuery alani Yargi MCPdeki query rolunu tasir; tek cumlelik dogal dil hukuki tez yaz.',
     'Ornek dogru semanticQuery: Muvazzaf askerlik nedeniyle fesheden iscinin kidem tazminati hakki tartisilmaktadir.',
     'searchQuery ve semanticQuery ayni metin olmasin; searchQuery virgulle ayrilmis keyword listesi, semanticQuery dogal dil tez olsun.',
+].join('\n');
+
+const buildPartyOrientedSearchRules = () => [
+    'TARAFA GORE EMSAL ARAMA KURALI:',
+    '- Metin sanik, supheli, mudafii, itiraz eden, davali veya savunma tarafindan kuruluyorsa arama sadece olgu benzerligiyle kalmasin; lehe/defansif hukuki sonucu da hedeflesin.',
+    '- Ceza dosyasinda sanik/supheli/mudafii lehine aramada searchClauses icine beraat, bozma, supheden sanik yararlanir, somut delil, delil yetersizligi, hukuka aykiri delil, vasif degisikligi gibi kurtarici kavramlardan uygun olanlari koy.',
+    '- Uyusturucu ticareti iddiasinda sanik lehine arama yapiliyorsa sadece paketleme, hassas terazi, kullanici tanik gibi aleyhe olgu sinyallerini arama cekirdegi yapma; bunlari kisisel kullanim, TCK 188-TCK 191 ayrimi, ticaret kastinin ispatlanamamasi, kullanici tanik beyanlarinin celiskisi, paketleme/terazinin tek basina yeterli olup olmadigi gibi lehe sorunlarla birlikte yaz.',
+    '- Aleyhe olgu eslesmesi bulunan kararlar da bulunabilir; fakat searchClauses icinde en az bir varyant acikca tarafin lehine sonuc/ilke aramalidir.',
+    '- Davaci veya magdur lehine aramada ise kabul, onama, tazminat, hak ihlali, agirlastirici neden, ispat yuku gibi talep sonucunu destekleyen kavramlari kullan.',
 ].join('\n');
 
 const buildReaderContext = (readerProfile = {}) => {
@@ -1538,6 +1699,8 @@ const buildReaderInstruction = () => [
     'coreIssueHint alaninda tek cumlelik hukuki meseleyi yaz.',
     'retrievalHints alaninda 2-5 kisa hukuki kavram yaz.',
     'evidenceHints alaninda puantaj, bordro, terazi, paketleme, mesaj, rapor, tutanak, fatura gibi delil ayrintilarini yaz.',
+    'role alaninda metindeki veya requestteki kullanici/taraf rolunu kisa yaz.',
+    'task alaninda bu tarafin emsal arama hedefini kisa yaz; savunma tarafinda lehe/kurtarici sonucu koru.',
     'ignoredPhrases alaninda arama cekirdegi olmayan kaliplari yaz.',
     'KRITIK: Halk agzi ifadeleri retrievalHints veya coreIssueHint icine ham haliyle ASLA koyma. Once MUTLAKA resmi hukuk diline cevir.',
     'lowerCourtMentionMode alani yalnizca none, history_only veya explicit_request olsun.',
@@ -1581,12 +1744,13 @@ const buildPlannerInstruction = ({ preferredSource = 'all', scoutProfile = {}, r
         allowEvidenceAsCore: scoutProfile?.allowEvidenceAsCore,
     }),
     buildSemanticSearchFieldRules(),
+    buildPartyOrientedSearchRules(),
     'negativeConcepts alaninda yanlis alani isaret eden 0-4 kavram yaz. EGER KULLANICI SAVUNMA/TARAFLI ARAMA YAPIYORSA, KULLANICININ HEDEF SAVUNMA ARGUMANLARINI (ORN: KISISEL KULLANIM, SUPHEDEN SANIK YARARLANIR) ASLA BURAYA YAZMA!',
     'searchClauses alaninda retrievalConcepts ve supportConcepts uzerinden 2-4 kisa arama cumlesi yaz; searchQuery alanini uzun cumleye cevirme.',
     'Long_fact ve document_style icin olay anlatimini degil, aranabilir hukuki omurgayi yaz; puantaj, tanik, terazi, paketleme, makbuz gibi delilleri searchQuery icine tasima.',
     'Yerel mahkeme veya istinaf sureci sadece olay gecmisi olarak anlatiliyorsa sourceTargets icine uyap ekleme.',
     'Reader profile varsa cleanedText ve retrievalHints alanlarini oncele; ignoredPhrases icindeki kaliplari arama cekirdegi yapma.',
-    'ARAMA STRATEJISI: searchClauses icinde 3 farkli strateji dene: A(Dar): Tam suc/kurum + madde; B(Ilke): Genel hukuki omurga; C(Daire): Hedef daire + kanun.',
+    'ARAMA STRATEJISI: searchClauses icinde 3 farkli strateji dene: A(Dar): Tam suc/kurum + madde; B(Ilke): Genel hukuki omurga; C(Sonuc/ayrim): Taraf hedefi + vasif/ispat ayrimi + kurtarici ilke. Daire veya chamber adi yazma.',
     'DOMAIN UYARISI: primaryDomain saglik_hukuku, bankacilik_hukuku, fikri_ve_sinai_haklar gibi alt-alan YAZMA. Bunun yerine ceza, ticaret, gayrimenkul, borclar, idare gibi ust-alan adlarini dogrudan kullan.',
     'Sadece JSON dondur.',
     readerProfile?.cleanedText ? buildReaderContext(readerProfile) : '',
@@ -1611,7 +1775,11 @@ const buildReviewerInstruction = ({ preferredSource = 'all', scoutProfile = {}, 
         allowEvidenceAsCore: draftPlan?.allowEvidenceAsCore || scoutProfile?.allowEvidenceAsCore,
     }),
     buildSemanticSearchFieldRules(),
+    buildPartyOrientedSearchRules(),
     'Review kontrolu: searchQuery uzunsa veya cumle halindeyse retrievalConcepts uzerinden kisalt.',
+    'Review kontrolu: searchClauses ilk varyanti somut hukuki alt turu, net maddeyi ve ana istemi koruyor mu kontrol et; genis kardes kavramlar ilk varyanti ezmesin.',
+    'Review kontrolu: searchQuery/searchClauses icinde "emsal karar ara", "sanik lehine emsal", "belge saglanmadigi icin tespit edilemedi", daire/chamber adi veya cevap metni varsa bunlari sil ve hukuki cekirdek kavramlarla degistir.',
+    'Review kontrolu: TCK 188/uyusturucu madde ticareti dosyasinda ham metinde TCK 191, kullanmak icin bulundurma, kisisel kullanim veya kullanim siniri acikca yoksa searchQuery/searchClauses icine bu kavramlari koyma.',
     'Review kontrolu: semanticQuery sadece keyword dizisi gibi kaldiysa coreIssue temelinde dogal dil teze cevir.',
     'Review kontrolu: sourceTargets gereksiz genisse court_types mantigina gore daralt.',
     'Review kontrolu: yerel mahkeme veya istinaf gecmisi sadece olay anlatimindaysa uyapi sourceTargets icinden cikar.',
@@ -1663,6 +1831,8 @@ const READER_RESPONSE_SCHEMA = {
         coreIssueHint: { type: Type.STRING },
         retrievalHints: { type: Type.ARRAY, items: { type: Type.STRING } },
         evidenceHints: { type: Type.ARRAY, items: { type: Type.STRING } },
+        role: { type: Type.STRING },
+        task: { type: Type.STRING },
         primaryDomainHint: { type: Type.STRING },
         queryModeHint: { type: Type.STRING },
         lowerCourtMentionMode: { type: Type.STRING },
@@ -1802,9 +1972,8 @@ const generateStructuredJson = async ({
     contents = '',
     systemInstruction = '',
     responseSchema = SHORT_ISSUE_RESPONSE_SCHEMA,
-    apiKey = '',
 } = {}) => {
-    const ai = getGeminiClient(apiKey ? { apiKey } : {});
+    const ai = getGeminiClient();
     const response = await ai.models.generateContent({
         model,
         contents,
@@ -1838,6 +2007,7 @@ const normalizeQueryExpansionVariants = ({
     variants = [],
     existingVariants = [],
     forbiddenVariants = [],
+    anchorText = '',
     limit = QUERY_EXPANSION_MAX_VARIANTS,
 } = {}) => {
     const seen = new Set(
@@ -1848,6 +2018,36 @@ const normalizeQueryExpansionVariants = ({
     const forbidden = dedupeByMatchKey(forbiddenVariants, QUERY_EXPANSION_MAX_VARIANTS + 8)
         .map((item) => normalizeMatchText(item))
         .filter(Boolean);
+    const anchorTokens = normalizeMatchText([anchorText, ...existingVariants].filter(Boolean).join(' '))
+        .split(/\s+/)
+        .filter((token) =>
+            token
+            && !SEARCH_STOPWORDS.has(token)
+            && !GENERIC_CONCEPT_KEYS.has(token)
+            && (token.length >= 4 || /^(tck|cmk|hmk|tmk|tbk|iik|ttk|vuk|iyuk|sgk|aym|bam|kdv|otv)$/.test(token) || /\d/.test(token))
+        );
+    const anchorSet = new Set(anchorTokens);
+    const genericDriftPhrases = [
+        'birden fazla kisiye',
+        'ayni anda',
+        'tek eylem',
+    ];
+    const sharesAnchor = (matchKey = '') => {
+        if (anchorSet.size < 2) return true;
+        if (genericDriftPhrases.some((phrase) => matchKey.includes(phrase) && !normalizeMatchText(anchorText).includes(phrase))) {
+            return false;
+        }
+        let hits = 0;
+        let strongHit = false;
+        for (const token of anchorSet) {
+            if (!matchKey.includes(token)) continue;
+            hits += 1;
+            if (token.length >= 5 || /\d/.test(token) || /^(tck|cmk|hmk|tmk|tbk|iik|ttk|vuk|iyuk|sgk|aym|bam|kdv|otv)$/.test(token)) {
+                strongHit = true;
+            }
+        }
+        return hits >= 2 || strongHit;
+    };
     const normalizedVariants = [];
 
     for (const value of Array.isArray(variants) ? variants : []) {
@@ -1860,7 +2060,7 @@ const normalizeQueryExpansionVariants = ({
                 || term.includes(matchKey)
             )
         );
-        if (!normalized || normalized.length < 3 || !matchKey || seen.has(matchKey) || overlapsForbidden) continue;
+        if (!normalized || normalized.length < 3 || !matchKey || seen.has(matchKey) || overlapsForbidden || !sharesAnchor(matchKey)) continue;
         seen.add(matchKey);
         normalizedVariants.push(normalized);
         if (normalizedVariants.length >= limit) break;
@@ -1935,7 +2135,6 @@ const invokeStructuredJsonWithRetry = async ({
     systemInstruction = '',
     responseSchema = SHORT_ISSUE_RESPONSE_SCHEMA,
     generateStructuredJsonImpl = generateStructuredJson,
-    apiKey = '',
 } = {}) => {
     let transportRetryCount = 0;
 
@@ -1946,7 +2145,6 @@ const invokeStructuredJsonWithRetry = async ({
                 contents,
                 systemInstruction,
                 responseSchema,
-                apiKey,
             });
             const normalized = unwrapStructuredJsonResult(rawResult);
             return {
@@ -1974,11 +2172,10 @@ export const expandQueryWithGemini = async ({
 } = {}) => {
     const normalizedRawQuery = normalizeDisplayText(rawQuery).slice(0, 240).trim();
     const usingLiveTransport = generateStructuredJsonImpl === generateStructuredJson;
-    const hasGeminiKey = Boolean(String(GEMINI_LEGAL_QUERY_EXPANSION_API_KEY || '').trim());
 
     if (normalizedRawQuery.length < 3) return [];
     if (usingLiveTransport && process.env.NODE_ENV === 'test') return [];
-    if (usingLiveTransport && !hasGeminiKey) return [];
+    if (usingLiveTransport && !GEMINI_CREDENTIALS_CONFIGURED) return [];
 
     try {
         const { parsed } = await invokeStructuredJsonWithRetry({
@@ -1993,12 +2190,18 @@ export const expandQueryWithGemini = async ({
             systemInstruction: 'Turk hukuk karar aramalari icin tekrar etmeyen, kisa ve resmi query varyantlari uret.',
             responseSchema: QUERY_EXPANSION_RESPONSE_SCHEMA,
             generateStructuredJsonImpl,
-            apiKey: GEMINI_LEGAL_QUERY_EXPANSION_API_KEY,
         });
 
         return normalizeQueryExpansionVariants({
             variants: parsed?.variants,
             existingVariants,
+            anchorText: [
+                normalizedRawQuery,
+                caseType,
+                ...(agenticSignals?.requiredConcepts || agenticSignals?.mustConcepts || []),
+                ...(agenticSignals?.retrievalConcepts || []),
+                ...(agenticSignals?.supportConcepts || []),
+            ].filter(Boolean).join(' '),
             forbiddenVariants: [
                 ...(agenticSignals?.negativeConcepts || []),
                 ...(agenticSignals?.contrastConcepts || []),
@@ -2164,6 +2367,7 @@ const runReviewerAttempt = async ({
 export const generateLegalSearchPlanWithDiagnostics = async ({
     rawText = '',
     preferredSource = 'all',
+    userRole = '',
     generateStructuredJsonImpl = generateStructuredJson,
 } = {}) => {
     const normalizedRawText = normalizeDisplayText(rawText);
@@ -2218,6 +2422,12 @@ export const generateLegalSearchPlanWithDiagnostics = async ({
             planningRawText = normalizedRawText;
         }
     }
+
+    readerProfile = applyUserRoleToReaderProfile({
+        readerProfile,
+        userRole,
+        rawText: planningRawText || normalizedRawText,
+    });
 
     const initialQueryMode = normalizeQueryMode(readerProfile?.queryModeHint || heuristicQueryMode, heuristicQueryMode || 'short_issue');
     const initialPrimaryDomain = normalizePrimaryDomain(readerProfile?.primaryDomainHint || inferPrimaryDomainFromText(planningRawText));
@@ -2507,8 +2717,8 @@ export const generateLegalSearchPlanWithDiagnostics = async ({
         },
     };
 };
-export const generateLegalSearchPlan = async ({ rawText = '', preferredSource = 'all' } = {}) =>
-    (await generateLegalSearchPlanWithDiagnostics({ rawText, preferredSource })).plan;
+export const generateLegalSearchPlan = async ({ rawText = '', preferredSource = 'all', userRole = '' } = {}) =>
+    (await generateLegalSearchPlanWithDiagnostics({ rawText, preferredSource, userRole })).plan;
 
 export const __testables = {
     classifyQueryMode,
@@ -2525,15 +2735,3 @@ export const __testables = {
     isLikelyNaturalLanguageQuery,
     isLikelyKeywordQuery,
 };
-
-
-
-
-
-
-
-
-
-
-
-

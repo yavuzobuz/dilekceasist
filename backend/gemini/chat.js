@@ -1,5 +1,5 @@
 import { Type } from '@google/genai';
-import { consumeGenerationCredit, TRIAL_DAILY_GENERATION_LIMIT } from '../../lib/api/generationQuota.js';
+import { consumeGenerationCredit, getAuthenticatedUserFromRequest, TRIAL_DAILY_GENERATION_LIMIT } from '../../lib/api/generationQuota.js';
 import { applyCors, getSafeErrorMessage } from '../../lib/api/cors.js';
 import { GEMINI_MODEL_NAME, getGeminiClient } from './_shared.js';
 import { getCurrentDateContext } from './current-date.js';
@@ -123,6 +123,7 @@ export default async function handler(req, res) {
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
     try {
+        await getAuthenticatedUserFromRequest(req);
         const ai = getGeminiClient();
         const { chatHistory, analysisSummary, context, files } = req.body || {};
         const safeChatHistory = Array.isArray(chatHistory) ? chatHistory : [];
@@ -231,7 +232,7 @@ export default async function handler(req, res) {
     } catch (error) {
         console.error('Chat Error:', error);
         if (!res.headersSent) {
-            res.status(500).json({ error: getSafeErrorMessage(error, 'Sohbet servisi gecici olarak kullanilamiyor.') });
+            res.status(Number(error?.status) || 500).json({ error: getSafeErrorMessage(error, 'Sohbet servisi gecici olarak kullanilamiyor.') });
         } else {
             res.end();
         }

@@ -1,0 +1,10 @@
+[
+  {
+    "name": "tck43_uyusturucu_same_place_no_chain",
+    "query": "ayni evde ayni anda veya cok kisa araliklarla birden fazla kisiye uyusturucu madde verilmesinin tek bir eylem sayilmasi",
+    "preferredSource": "yargitay",
+    "mustInclude": ["TCK 43/1", "zincirleme suc", "tek eylem"],
+    "mustExclude": ["temyiz isteminin esastan reddi ile hukmun onanmasi"],
+    "expected": "zero_or_verified_only"
+  }
+]

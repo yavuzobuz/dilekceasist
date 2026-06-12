@@ -16,7 +16,6 @@ import {
 
 const MODEL_NAME =
     process.env.GEMINI_LEGAL_SEARCH_MODEL_NAME ||
-    process.env.VITE_GEMINI_LEGAL_SEARCH_MODEL_NAME ||
     GEMINI_FLASH_PREVIEW_MODEL_NAME;
 
 const DEFAULT_DOMAIN_PROFILE_ID = 'genel_hukuk';

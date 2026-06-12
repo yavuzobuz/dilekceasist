@@ -1,0 +1,83 @@
+[
+  {
+    "id": "new-tuketici-davali-ayipli-arac",
+    "query": "Davalı satıcı ayıplı araç kullanıcı hatası servis kayıtları garanti ekspertiz bedel iadesi",
+    "rawText": "Davalı satıcı, tüketicinin ayıplı araç iddiasına karşı araçtaki arızanın kullanıcı hatasından kaynaklandığını savunmaktadır. Dosyada servis kayıtları, garanti belgesi, ekspertiz raporu, ücretsiz onarım ve bedel iadesi talepleri tartışılmaktadır.",
+    "source": "all",
+    "expected": { "domain": "tuketici", "birim": "H3", "family": "3. Hukuk Dairesi" },
+    "mustConcepts": ["ayipli", "arac", "bedel iadesi"],
+    "forbiddenConcepts": ["ceza dairesi", "danistay"]
+  },
+  {
+    "id": "new-borclar-eser-davaci-is-sahibi",
+    "query": "Davacı iş sahibi eser sözleşmesi ayıplı iş eksik ifa TBK 470 TBK 474 bedel indirimi",
+    "rawText": "Davacı iş sahibi, eser sözleşmesi kapsamında yüklenicinin ayıplı ve eksik iş yaptığını ileri sürmektedir. TBK 470 ve TBK 474 çerçevesinde bedel indirimi, onarım gideri ve zarar tazmini talep edilmektedir.",
+    "source": "all",
+    "expected": { "domain": "borclar", "birim": "H6", "family": "6. Hukuk Dairesi" },
+    "mustConcepts": ["eser sozlesmesi", "ayipli is", "eksik is"],
+    "forbiddenConcepts": ["ceza dairesi", "danistay"]
+  },
+  {
+    "id": "new-borclar-kat-karsiligi-arsa-sahibi",
+    "query": "Davacı arsa sahibi kat karşılığı inşaat geç teslim eksik imalat gecikme tazminatı iskan",
+    "rawText": "Davacı arsa sahibi, kat karşılığı inşaat sözleşmesinde yüklenicinin bağımsız bölümleri geç teslim ettiğini ileri sürmektedir. Gecikme tazminatı, eksik imalat, ayıplı iş, iskan ruhsatı ve kira kaybı talepleri birlikte değerlendirilmektedir.",
+    "source": "all",
+    "expected": { "domain": "borclar", "birim": "H6", "family": "6. Hukuk Dairesi" },
+    "mustConcepts": ["arsa payi karsiligi insaat", "gecikme tazminati", "eksik imalat"],
+    "forbiddenConcepts": ["ceza dairesi", "danistay", "muris muvazaasi"]
+  },
+  {
+    "id": "new-ceza-cinsel-taciz-sanik",
+    "query": "Sanık cinsel taciz TCK 105 mağdur beyanı mesaj kayıtları delil yetersizliği beraat",
+    "rawText": "Sanık hakkında TCK 105 kapsamında cinsel taciz suçundan kamu davası açılmıştır. Savunma, mağdur beyanının çelişkili olduğunu, mesaj kayıtlarının taciz kastını göstermediğini ve beraat gerektiğini ileri sürmektedir.",
+    "source": "all",
+    "expected": { "domain": "ceza", "birim": "C9", "family": "9. Ceza Dairesi" },
+    "mustConcepts": ["cinsel taciz", "TCK 105", "magdur beyani"],
+    "forbiddenConcepts": ["hukuk dairesi", "danistay"]
+  },
+  {
+    "id": "new-is-ise-iade-gecersiz-fesih",
+    "query": "Davacı işçi işe iade geçersiz fesih performans düşüklüğü savunma alınmadan fesih",
+    "rawText": "Davacı işçi, performans düşüklüğü gerekçesiyle yapılan feshin geçersiz olduğunu ileri sürmektedir. Savunma alınmadan fesih, işe iade, boşta geçen süre ücreti ve işe başlatmama tazminatı talep edilmektedir.",
+    "source": "all",
+    "expected": { "domain": "is_hukuku", "birim": "H9", "family": "9. Hukuk Dairesi" },
+    "mustConcepts": ["ise iade", "gecersiz fesih", "performans"],
+    "forbiddenConcepts": ["ceza dairesi", "danistay"]
+  },
+  {
+    "id": "new-icra-meskeniyet-borclu",
+    "query": "Davalı borçlu meskeniyet haczedilemezlik haline münasip ev icra mahkemesi",
+    "rawText": "Davalı borçlu, aile konutu niteliğindeki taşınmaz hakkında meskeniyet ve haczedilemezlik şikayeti ileri sürmektedir. Haline münasip ev, kıymet takdiri ve icra mahkemesinde haczin kaldırılması talebi tartışılmaktadır.",
+    "source": "all",
+    "expected": { "domain": "icra", "birim": "H12", "family": "12. Hukuk Dairesi" },
+    "mustConcepts": ["meskeniyet", "haczedilemezlik", "haline munasip"],
+    "forbiddenConcepts": ["ceza dairesi", "danistay", "ihalenin feshi"]
+  },
+  {
+    "id": "new-miras-muris-muvazaasi-mirasci",
+    "query": "Davacı mirasçı muris muvazaası tapu iptali tescil saklı pay tenkis miras bırakan",
+    "rawText": "Davacı mirasçı, muris muvazaası nedeniyle tapu iptali ve tescil istemektedir. Saklı pay, miras bırakanın gerçek iradesi, tenkis ve taşınmaz devri delilleri dosyada tartışılmaktadır.",
+    "source": "all",
+    "expected": { "domain": "miras", "birim": "H1", "family": "1. Hukuk Dairesi" },
+    "mustConcepts": ["muris muvazaasi", "tapu iptali", "miras"],
+    "forbiddenConcepts": ["ceza dairesi", "danistay", "marka"]
+  },
+  {
+    "id": "new-ticaret-marka-iltibas",
+    "query": "Davacı şirket tescilli marka e-ticaret iltibas karıştırılma ihtimali haksız rekabet",
+    "rawText": "Davacı şirket, tescilli markasına benzer ibarenin e-ticaret satışlarında kullanıldığını ileri sürmektedir. Marka hakkına tecavüz, iltibas, karıştırılma ihtimali ve haksız rekabetin durdurulması talep edilmektedir.",
+    "source": "all",
+    "expected": { "domain": "ticaret", "birim": "H11", "family": "11. Hukuk Dairesi" },
+    "mustConcepts": ["marka", "iltibas", "haksiz rekabet"],
+    "forbiddenConcepts": ["tapu", "muris muvazaasi", "ceza dairesi"]
+  },
+  {
+    "id": "new-idare-memur-disiplin",
+    "query": "Davacı memur disiplin cezası 657 savunma hakkı ölçülülük kademe ilerlemesinin durdurulması",
+    "rawText": "Davacı memur, 657 sayılı Kanun kapsamında verilen kademe ilerlemesinin durdurulması cezasının iptalini istemektedir. Disiplin kurulu kararı, savunma hakkı, ölçülülük ilkesi ve memurluk statüsü idari yargıda tartışılmaktadır.",
+    "source": "all",
+    "expected": { "domain": "idare", "birim": "D12", "family": "12. Daire" },
+    "mustConcepts": ["disiplin", "savunma hakki", "657"],
+    "forbiddenConcepts": ["ceza dairesi", "hukuk dairesi"]
+  }
+]

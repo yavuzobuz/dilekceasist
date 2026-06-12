@@ -5,7 +5,6 @@ import { searchLegalDecisionsViaPlaywright } from '../../lib/legal/playwrightMev
 
 const KEYWORD_MODEL =
     process.env.GEMINI_KEYWORD_MODEL
-    || process.env.VITE_GEMINI_KEYWORD_MODEL
     || GEMINI_FLASH_PREVIEW_MODEL_NAME;
 
 const MAX_INPUT_CHARS = 12000;

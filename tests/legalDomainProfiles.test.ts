@@ -298,8 +298,8 @@ describe('LEGAL_DOMAIN_PROFILES integrity', () => {
         expect(profile.primarySources).toContain('danistay');
     });
 
-    it('ceza preferred birim codes include CGK', () => {
+    it('ceza profile does not carry preferred birim codes', () => {
         const profile = LEGAL_DOMAIN_PROFILES['ceza'];
-        expect(profile.preferredBirimCodes).toContain('CGK');
+        expect(profile.preferredBirimCodes).toEqual([]);
     });
 });

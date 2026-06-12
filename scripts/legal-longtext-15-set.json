@@ -1,0 +1,167 @@
+[
+  {
+    "id": "long15-ceza-uyusturucu-delil",
+    "query": "Uzun ceza uyusturucu delil yetersizligi",
+    "longText": "Sanik hakkinda TCK 188 kapsaminda uyusturucu madde ticareti sucu nedeniyle kamu davasi acilmistir. Kolluk, apartman girisinde kisa sureli fiziki takip yaptigini ve sonrasinda evde arama yapildigini belirtmistir. Aramada az miktarda uyusturucu madde, mutfak terazisi, bos posetler ve bir miktar nakit ele gecmistir. Savunma, fiziki takipte satis aninin gorulmedigini, kullanici taniklarin beyanlarinin celiskili oldugunu, telefon incelemesinde satisa iliskin net mesaj bulunmadigini ve ele gecen miktarin kisisel kullanim siniri icinde kaldigini ileri surmektedir. Arama tutanagindaki saat farki, kriminal rapordaki gramaj ayriligi ve taniklarin kolluk ile mahkeme beyanlari arasindaki celiski tartisilmaktadir. Aranan emsal, TCK 188 ile TCK 191 ayrimini, ticaret kastinin kesin delille ispatini, hassas terazi ve posetin tek basina yeterli olup olmadigini, supheden sanik yararlanir ilkesini ve beraat ya da bozma kriterlerini gostermelidir.",
+    "source": "all",
+    "filters": { "searchArea": "auto" },
+    "legalSearchPacket": { "queryMode": "long_fact" },
+    "expected": { "domain": "ceza", "birim": "C10", "family": "10. Ceza Dairesi" },
+    "mustConcepts": ["uyusturucu", "ticaret kasti", "tck 188"],
+    "forbiddenConcepts": ["hukuk dairesi", "danistay"]
+  },
+  {
+    "id": "long15-ceza-cinsel-taciz-mesaj",
+    "query": "Uzun ceza cinsel taciz mesaj delil",
+    "longText": "Sanik hakkinda TCK 105 kapsaminda cinsel taciz sucu isnadi vardir. Magdur, isyerinde ve sosyal medya uzerinden rahatsiz edildigini, sanigin israrli mesajlar attigini ve fiziksel temas kurmaya calistigini ileri surmektedir. Sanik ise mesajlarin karsilikli sohbet oldugunu, taciz kastinin bulunmadigini, magdur beyaninin olay tarihleri ve mesaj icerikleri bakimindan celiskili oldugunu savunmaktadir. Dosyada mesaj ekran goruntuleri, kamera kayitlari, isyeri taniklari, bilirkisi incelemesi ve taraflar arasindaki onceki iletisim kayitlari vardir. Mahkemenin sadece magdur beyanina dayanip dayanamayacagi, beyanin yan delillerle desteklenmesi gerekip gerekmedigi, mesajlarin butun baglamiyla degerlendirilmesi ve beraat kriterleri aranmaktadir. Emsal kararlar TCK 105, cinsel taciz, magdur beyaninin guvenilirligi, dijital mesaj delili ve delil yetersizligi konularini birlikte ele almalidir.",
+    "source": "all",
+    "filters": { "searchArea": "auto" },
+    "legalSearchPacket": { "queryMode": "long_fact" },
+    "expected": { "domain": "ceza", "birim": "C9", "family": "9. Ceza Dairesi" },
+    "mustConcepts": ["cinsel taciz", "tck 105", "magdur beyani"],
+    "forbiddenConcepts": ["hukuk dairesi", "danistay"]
+  },
+  {
+    "id": "long15-is-kazasi-sgk-rucu-kusur",
+    "query": "Uzun is kazasi SGK rucu kusur",
+    "longText": "Sigortali isci pres makinesinde calisirken elini kaliba kaptirmis ve surekli is goremezlik geliri baglanmistir. SGK, 5510 sayili Kanun m.21 uyarinca isverene rucu alacagi davasi acmistir. Dosyada risk degerlendirme formu, is guvenligi egitim kayitlari, makine bakim belgeleri, kisisel koruyucu donanim zimmetleri ve tanik anlatimlari vardir. Kurum, makinedeki koruyucu sistemin devre disi birakildigini, egitimlerin kagit uzerinde kaldigini ve isverenin asli kusurlu oldugunu ileri surmektedir. Isveren ise iscinin talimata aykiri davrandigini, uretim baskisi olmadigini ve kazanin sigortalinin agir kusurundan kaynaklandigini savunmaktadir. Bilirkisi raporlari arasinda kusur orani celiskisi bulunmaktadir. Aranan emsal, SGK rucu, is kazasi, kusur orani, 5510/21, is sagligi ve guvenligi onlemleri, bilirkisi raporlari celiskisi ve pesin sermaye degeri hesabini birlikte degerlendiren Yargitay kararidir.",
+    "source": "all",
+    "filters": { "searchArea": "auto" },
+    "legalSearchPacket": { "queryMode": "long_fact" },
+    "expected": { "domain": "is_hukuku", "birim": "H10", "family": "10. Hukuk Dairesi" },
+    "mustConcepts": ["is kazasi", "sgk", "rucu"],
+    "forbiddenConcepts": ["ceza dairesi", "danistay"]
+  },
+  {
+    "id": "long15-is-ise-iade-performans",
+    "query": "Uzun ise iade performans feshi",
+    "longText": "Davaci isci, performans dusuklugu gerekcesiyle is sozlesmesinin feshedildigini, ancak feshin gecersiz oldugunu ileri surmektedir. Isveren performans hedeflerinin tutturulmadigini, musterilerden sikayet geldigini ve is akdinin gecerli nedenle sona erdirildigini savunmaktadir. Dosyada performans degerlendirme formlari, hedef tablolari, ihtar yazilari, savunma istem yazisi, insan kaynaklari kayitlari ve ayni pozisyondaki diger iscilerin hedef sonuclari vardir. Davaci, savunmasi alinmadan fesih yapildigini, hedeflerin objektif belirlenmedigini, egitim ve iyilestirme imkani taninmadigini, feshin son care ilkesine aykiri oldugunu belirtmektedir. Aranan emsal, ise iade davalarinda performans dusuklugu, savunma alinmadan fesih, objektif kriter, tutarlilik, olcululuk ve bosta gecen sure ucreti konularini birlikte degerlendiren Yargitay kararidir.",
+    "source": "all",
+    "filters": { "searchArea": "auto" },
+    "legalSearchPacket": { "queryMode": "long_fact" },
+    "expected": { "domain": "is_hukuku", "birim": "H9", "family": "9. Hukuk Dairesi" },
+    "mustConcepts": ["ise iade", "gecersiz fesih", "performans"],
+    "forbiddenConcepts": ["ceza dairesi", "danistay"]
+  },
+  {
+    "id": "long15-borclar-kira-temerrut",
+    "query": "Uzun kira temerrut tahliye TBK 315",
+    "longText": "Kiraci uzun suredir kira bedellerini odememekte, kiraya veren noter ihtarnamesiyle otuz gunluk sure vermesine ragmen borcun kapanmadigini ileri surmektedir. Dosyada kira sozlesmesi, banka dekontlari, noter ihtarnamesi, ihtarnamenin teblig serhi, aidat ve yan gider kayitlari ile icra takibi evraklari vardir. Kiraci, kira bedelinin eksik belirlenmedigini, isyerinde ayip ve kullanim engeli bulundugunu, bu nedenle odemezlik definde bulundugunu savunmaktadir. Kiraya veren ise TBK 315 kapsaminda temerrut nedeniyle tahliye sartlarinin olustugunu, ihtarin usulune uygun teblig edildigini, verilen surenin doldugunu ve temerrudun giderilmedigini belirtmektedir. Aranan emsal, kira borcunun odenmemesi, temerrut ihtari, TBK 315, tahliye, teblig, sure ve kira alacagi ile tahliye isteminin birlikte degerlendirilmesi konularinda Yargitay kararidir.",
+    "source": "all",
+    "filters": { "searchArea": "auto" },
+    "legalSearchPacket": { "queryMode": "long_fact" },
+    "expected": { "domain": "borclar", "birim": "H6", "family": "6. Hukuk Dairesi" },
+    "mustConcepts": ["tbk 315", "temerrut", "tahliye"],
+    "forbiddenConcepts": ["ihtiyac nedeniyle", "ceza dairesi", "danistay"]
+  },
+  {
+    "id": "long15-borclar-arsa-payi-gecikme",
+    "query": "Uzun arsa payi insaat gecikme tazminati",
+    "longText": "Arsa sahibi ile yuklenici arasinda arsa payi karsiligi insaat sozlesmesi yapilmis, yuklenici bagimsiz bolumleri sozlesmedeki teslim tarihinde tamamlamamistir. Ortak alanlarda eksik imalat, asansor ve yangin tesisati ayiplari, iskan ruhsatinin alinmamasi ve projeye aykiri imalatlar vardir. Arsa sahibi gec teslim nedeniyle kira kaybi, gecikme tazminati, eksik isler bedeli ve ayipli imalat gideri istemektedir. Yuklenici ise belediye ruhsat surecinin uzadigini, arsa sahibinin tapu devrinde geciktigini, proje tadilatinin zorunlu oldugunu ve hakli gecikme suresi bulundugunu savunmaktadir. Dosyada noter sozlesmesi, ek protokol, ihtarname, ruhsat belgeleri, tespit raporu ve teknik bilirkisi raporlari bulunmaktadir. Emsal, arsa payi karsiligi insaat, yuklenici temerrudu, gec teslim, eksik ifa, ayipli is, gecikme tazminati ve hakli gecikme ayrimini birlikte yakalamalidir.",
+    "source": "all",
+    "filters": { "searchArea": "auto" },
+    "legalSearchPacket": { "queryMode": "long_fact" },
+    "expected": { "domain": "borclar", "birim": "H6", "family": "6. Hukuk Dairesi" },
+    "mustConcepts": ["arsa payi karsiligi insaat", "gecikme tazminati", "eksik ifa"],
+    "forbiddenConcepts": ["kira tahliye", "ceza dairesi", "danistay"]
+  },
+  {
+    "id": "long15-tuketici-ayipli-arac",
+    "query": "Uzun tuketici ayipli arac bedel iadesi",
+    "longText": "Tuketici, ikinci el olarak satin aldigi aracin kisa sure sonra motor arizasi verdigini, ekspertiz raporunda belirtilmeyen agir kusurlar bulundugunu ve aracin ayipli oldugunu ileri surmektedir. Satici, aracin kullanici hatasi nedeniyle bozuldugunu, satis oncesi ekspertiz raporunun alici tarafindan goruldugunu ve garanti disi kullanim bulundugunu savunmaktadir. Dosyada servis kayitlari, ekspertiz raporu, satis sozlesmesi, noter devri, ariza tespit tutanagi ve onarim faturasi vardir. Tuketici bedel iadesi, ayip oraninda indirim ya da ucretsiz onarim talep etmektedir. Aranan emsal, ayipli arac, gizli ayip, ekspertiz raporunun delil degeri, kullanici hatasi savunmasi, ispat yuku, bedel iadesi ve secimlik haklar konularinda tuketici mahkemesi ve Yargitay kararlarini oncelemelidir.",
+    "source": "all",
+    "filters": { "searchArea": "auto" },
+    "legalSearchPacket": { "queryMode": "long_fact" },
+    "expected": { "domain": "tuketici", "birim": "H3", "family": "3. Hukuk Dairesi" },
+    "mustConcepts": ["ayipli arac", "bedel iadesi", "gizli ayip"],
+    "forbiddenConcepts": ["ceza dairesi", "danistay"]
+  },
+  {
+    "id": "long15-icra-meskeniyet-haciz",
+    "query": "Uzun icra meskeniyet haczedilemezlik",
+    "longText": "Borclu, icra dosyasinda aile konutu olarak kullandigi tasinmaz uzerine haciz konuldugunu ve haline munasip ev niteligindeki bu tasinmazin haczedilemeyecegini ileri surmektedir. Alacakli, borclunun ayni ilde baska tasinmazi bulundugunu, evin luks nitelikte oldugunu ve borcun tahsili icin satisin gerekli oldugunu savunmaktadir. Dosyada tapu kayitlari, kiymet takdiri raporu, sosyal ekonomik durum arastirmasi, aile bireylerinin nufus kayitlari ve icra mahkemesi sikayet dilekcesi vardir. Uyusmazlik, IIK meskeniyet sikayeti, haczedilemezlik, haline munasip ev degeri, satis bedelinden uygun ev alinmasi icin ayrilacak miktar ve sikayet suresi noktalarinda yogunlasmaktadir. Aranan emsal, meskeniyet iddiasinda bilirkisi incelemesi, borclunun sosyal durumu ve haczin kaldirilmasi kriterlerini gosteren Yargitay kararidir.",
+    "source": "all",
+    "filters": { "searchArea": "auto" },
+    "legalSearchPacket": { "queryMode": "long_fact" },
+    "expected": { "domain": "icra", "birim": "H12", "family": "12. Hukuk Dairesi" },
+    "mustConcepts": ["meskeniyet", "haczedilemezlik", "haline munasip"],
+    "forbiddenConcepts": ["ceza dairesi", "danistay", "ihalenin feshi"]
+  },
+  {
+    "id": "long15-miras-muris-muvazaasi",
+    "query": "Uzun miras muris muvazaasi tapu iptali",
+    "longText": "Davaci mirasci, murisin sagliginda bir tasinmazini diger mirasciya satis gibi gostererek devrettigini, gercekte bagis iradesi bulundugunu ve islemin miras haklarini bertaraf etmek amaciyla yapildigini ileri surmektedir. Davali, satis bedelinin odendigini, murisin bakim ihtiyaci nedeniyle devrin gercek oldugunu ve muvazaa bulunmadigini savunmaktadir. Dosyada tapu devri, banka kayitlari, murisin ekonomik durumu, taraflarin aile iliskileri, tanik beyanlari ve tasinmazin rayic degeri vardir. Uyusmazlik muris muvazaasi, tapu iptali ve tescil, miras birakanin gercek iradesi, sakli pay ve tenkis ayrimi uzerinde toplanmaktadir. Aranan emsal, muris muvazaasinda bedel ile rayic arasindaki fark, mirascidan mal kacirma amaci, tanik anlatimlari ve tapu iptali kriterlerini ele alan Yargitay kararidir.",
+    "source": "all",
+    "filters": { "searchArea": "auto" },
+    "legalSearchPacket": { "queryMode": "long_fact" },
+    "expected": { "domain": "miras", "birim": "H1", "family": "1. Hukuk Dairesi" },
+    "mustConcepts": ["muris muvazaasi", "tapu iptali", "miras"],
+    "forbiddenConcepts": ["marka", "ceza dairesi", "danistay"]
+  },
+  {
+    "id": "long15-ticaret-marka-iltibas",
+    "query": "Uzun ticaret marka iltibas haksiz rekabet",
+    "longText": "Davaci sirket, tescilli markasina benzer ibarenin davali tarafindan internet satislarinda, sosyal medya reklamlarinda ve urun ambalajlarinda kullanildigini ileri surmektedir. Davali, ibarenin tanimlayici oldugunu, farkli urun grubunda kullanildigini ve karistirilma ihtimali bulunmadigini savunmaktadir. Dosyada marka tescil belgeleri, e-ticaret ekran goruntuleri, bilirkisi marka benzerlik raporu, satis faturalari ve reklam kayitlari vardir. Davaci marka hakkina tecavuzun ve haksiz rekabetin durdurulmasini, maddi manevi tazminat ve urunlere el koyma talep etmektedir. Aranan emsal, marka iltibasi, karistirilma ihtimali, tescilli markanin korunmasi, haksiz rekabet, internet uzerinden satis ve bilirkisi incelemesinin kapsami konularinda Yargitay ticaret kararlarini yakalamalidir.",
+    "source": "all",
+    "filters": { "searchArea": "auto" },
+    "legalSearchPacket": { "queryMode": "long_fact" },
+    "expected": { "domain": "ticaret", "birim": "H11", "family": "11. Hukuk Dairesi" },
+    "mustConcepts": ["marka", "iltibas", "haksiz rekabet"],
+    "forbiddenConcepts": ["tapu", "ceza dairesi", "danistay"]
+  },
+  {
+    "id": "long15-idare-disiplin-savunma",
+    "query": "Uzun idare memur disiplin savunma hakki",
+    "longText": "Davaci memur hakkinda gorev mahallini izinsiz terk ettigi ve amirine saygisiz davrandigi iddiasiyla disiplin sorusturmasi yapilmis, kademe ilerlemesinin durdurulmasi cezasi verilmistir. Davaci, savunma istem yazisinda isnadin acik gosterilmedigini, tanik beyanlarinin kendisine bildirilmedigini, disiplin kurulunun tarafsiz olmadigini ve fiil ile ceza arasinda olcululuk bulunmadigini ileri surmektedir. Idare, sorusturmanin usulune uygun oldugunu, eylemin tutanak ve tanik beyanlariyla sabit oldugunu savunmaktadir. Dosyada sorusturma raporu, savunma yazilari, disiplin kurulu karari, kamera kayitlari ve hizmet cetveli vardir. Aranan emsal, 657 disiplin cezasi, savunma hakki, isnadin belirginligi, olcululuk, yetki ve sekil unsurlari ile iptal davalarinda Danistay kriterlerini gostermelidir.",
+    "source": "all",
+    "filters": { "searchArea": "auto" },
+    "legalSearchPacket": { "queryMode": "long_fact" },
+    "expected": { "domain": "idare", "birim": "D12", "family": "12. Daire" },
+    "mustConcepts": ["disiplin", "savunma hakki", "657"],
+    "forbiddenConcepts": ["ceza dairesi", "hukuk dairesi"]
+  },
+  {
+    "id": "long15-vergi-sahte-fatura-kdv",
+    "query": "Uzun vergi sahte fatura KDV indirimi",
+    "longText": "Davaci sirket hakkinda sahte fatura kullandigi iddiasiyla vergi inceleme raporu duzenlenmis, KDV indirimleri reddedilmis ve vergi ziyai cezali tarhiyat yapilmistir. Sirket, mal tesliminin gercek oldugunu, odemelerin banka kanaliyla yapildigini, sevk irsaliyeleri ve stok kayitlarinin uyumlu oldugunu, sadece tedarikci hakkindaki olumsuz tespitlerden hareketle tarhiyat yapilamayacagini savunmaktadir. Idare ise fatura duzenleyicisinin adresinde bulunmadigini, beyan uyumsuzluklari oldugunu ve yoklama tespitlerinin sahte belge riskini gosterdigini belirtmektedir. Dosyada vergi inceleme raporu, karsit inceleme tutanaklari, banka dekontlari, fatura ve irsaliye kayitlari bulunmaktadir. Emsal, sahte fatura, KDV indirimi, vergi ziyai cezasi, ispat yuku, gercek mal teslimi ve tarhiyatin iptali konularinda Danistay kararlarini aramalidir.",
+    "source": "all",
+    "filters": { "searchArea": "auto" },
+    "legalSearchPacket": { "queryMode": "long_fact" },
+    "expected": { "domain": "vergi", "birim": "VDDK", "family": "Vergi Dava Daireleri" },
+    "mustConcepts": ["sahte fatura", "kdv", "vergi ziyai"],
+    "forbiddenConcepts": ["ceza dairesi", "hukuk dairesi"]
+  },
+  {
+    "id": "long15-aile-6284-uzaklastirma",
+    "query": "Uzun aile 6284 uzaklastirma zorlama hapsi",
+    "longText": "Basvuran es, 6284 sayili Kanun kapsaminda siddet uygulayan karsi tarafin musterek konuttan uzaklastirilmasini, iletisim araclariyla rahatsiz etmemesini ve isyerine yaklasmamasini talep etmektedir. Dosyada kolluk tutanagi, doktor raporu, mesaj ekran goruntuleri, komsu beyanlari ve daha once verilmis kisa sureli tedbir karari vardir. Karsi taraf, iddialarin bosanma davasinda avantaj saglamak icin ileri suruldugunu, mesajlarin baglamindan koparildigini ve ortak konutun kendi adina kayitli oldugunu savunmaktadir. Daha onceki tedbir kararinin ihlal edildigi ileri surulerek zorlama hapsi de talep edilmistir. Aranan emsal, 6284, uzaklastirma, musterek konutun tahsisi, koruyucu tedbir, onleyici tedbir, tedbir ihlali ve zorlama hapsi sartlarini birlikte degerlendiren aile mahkemesi kararlarini oncelemelidir.",
+    "source": "all",
+    "filters": { "searchArea": "auto" },
+    "legalSearchPacket": { "queryMode": "long_fact" },
+    "expected": { "domain": "aile", "birim": "H2", "family": "2. Hukuk Dairesi" },
+    "mustConcepts": ["6284", "uzaklastirma", "zorlama hapsi"],
+    "forbiddenConcepts": ["nafaka", "ceza dairesi", "danistay"]
+  },
+  {
+    "id": "long15-gayrimenkul-ecrimisil",
+    "query": "Uzun gayrimenkul ecrimisil haksiz isgal",
+    "longText": "Davaci malik, payli mulkiyete konu tasinmazin davali tarafindan uzun sure tek basina kullanildigini, kendisinin tasinmazdan yararlanmasinin engellendigini ve haksiz isgal tazminati odenmesi gerektigini ileri surmektedir. Davali, kullanimina diger paydaslarin riza gosterdigini, intifadan men kosulunun gerceklesmedigini ve talep edilen bedelin fahis oldugunu savunmaktadir. Dosyada tapu kayitlari, ihtarname, kira rayic raporu, tanik beyanlari, belediye emlak degerleri ve tasinmazin fiili kullanim durumunu gosteren fotograf ve kesif tutanaklari vardir. Uyusmazlik ecrimisil, haksiz isgal, paydaslar arasi kullanim, intifadan men, rayic bedel ve zamanasimi konularinda yogunlasmaktadir. Aranan emsal, elatmanin onlenmesi ile ecrimisil ayrimini ve payli mulkiyette haksiz kullanim tazminati sartlarini gosteren Yargitay kararidir.",
+    "source": "all",
+    "filters": { "searchArea": "auto" },
+    "legalSearchPacket": { "queryMode": "long_fact" },
+    "expected": { "domain": "gayrimenkul", "birim": "H1", "family": "1. Hukuk Dairesi" },
+    "mustConcepts": ["ecrimisil", "haksiz isgal", "intifadan men"],
+    "forbiddenConcepts": ["ceza dairesi", "danistay", "marka"]
+  },
+  {
+    "id": "long15-anayasa-makul-sure",
+    "query": "Uzun anayasa makul sure bireysel basvuru",
+    "longText": "Basvurucu, is mahkemesinde actigi alacak davasinin bozma ve bilirkisi raporlari nedeniyle uzun yillar surdugunu, durusmalar arasinda uzun bosluklar bulundugunu ve dosyanin kesinlesmesinden sonra icra surecinin de etkili ilerlemedigini ileri surmektedir. Bireysel basvuruda adil yargilanma hakki kapsamindaki makul sure guvencesinin ihlal edildigi, uzun yargilama nedeniyle manevi tazminat verilmesi gerektigi belirtilmektedir. Bakanlik gorusunde dosyanin karmasik oldugu, taraf sayisinin fazla oldugu ve basvurucunun da bazi mazeretler sundugu savunulmustur. Dosyada dava acilis tarihi, durusma tutanaklari, bilirkisi rapor tarihleri, bozma ilamlari ve kesinlesme serhi vardir. Aranan emsal, Anayasa Mahkemesinin makul sure, bireysel basvuru, kabul edilebilirlik, yargilamanin karmasikligi, basvurucunun davranisi ve tazminat kriterlerini gostermelidir.",
+    "source": "anayasa",
+    "filters": { "searchArea": "auto" },
+    "legalSearchPacket": { "queryMode": "long_fact" },
+    "expected": { "domain": "anayasa", "family": "Anayasa" },
+    "mustConcepts": ["makul sure", "adil yargilanma", "bireysel basvuru"],
+    "forbiddenConcepts": ["ceza dairesi", "hukuk dairesi"]
+  }
+]

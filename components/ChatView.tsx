@@ -444,7 +444,9 @@ export const ChatView: React.FC<ChatViewProps> = (props) => {
     };
 
     useEffect(() => {
-        scrollToBottom();
+        if (messages.length > 0) {
+            scrollToBottom();
+        }
     }, [messages]);
 
     const handleSend = (e: React.FormEvent) => {
@@ -525,7 +527,7 @@ export const ChatView: React.FC<ChatViewProps> = (props) => {
     // Yalnızca dilekçe istendiğinde veya bağlam doluysa göster
     const showContextPanel = isPetitionRequested || hasMeaningfulContext;
 
-    const introMessage = `Merhaba! Ben sizin hukuk asistaninizim. Dilekcenizi olusturmadan once konuyu netlestirmek, hukuki terimleri aciklamak veya dava stratejisi uzerine beyin firtinasi yapmak icin benimle sohbet edebilirsiniz.`;
+    const introMessage = `Merhaba! Ben sizin hukuk asistanınızım. Dilekçenizi oluşturmadan önce konuyu netleştirmek, hukuki terimleri açıklamak veya dava stratejisi üzerine beyin fırtınası yapmak için benimle sohbet edebilirsiniz.`;
 
     return (
         <div className="h-full min-h-0 flex flex-col p-4 ai-theme">
@@ -654,7 +656,7 @@ export const ChatView: React.FC<ChatViewProps> = (props) => {
                                     handleSend(e);
                                 }
                             }}
-                            placeholder={selectedFiles.length > 0 ? 'Bu belgeler hakkinda soru sorun...' : 'AI asistana bir mesaj gonder...'}
+                            placeholder={selectedFiles.length > 0 ? 'Bu belgeler hakkında soru sorun...' : 'AI asistana bir mesaj gönder...'}
                             className="min-h-[48px] flex-1 resize-none bg-transparent p-3 text-white placeholder-gray-400 focus:outline-none focus:ring-0 border-none overflow-y-auto outline-none shadow-none"
                             style={{ height: '48px', maxHeight: '200px' }}
                             disabled={isLoading}

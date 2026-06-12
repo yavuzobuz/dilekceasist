@@ -192,6 +192,107 @@ describe('legal search plan normalization', () => {
         expect(plan.semanticQuery).toBe('Somut olayda ticaret mi yoksa kullanmak icin bulundurma mi oldugu tartisilmaktadir.');
     });
 
+    it('repairs instruction-noisy AI search terms into context-bound legal keywords', () => {
+        const plan = normalizeAiLegalSearchPlan({
+            queryMode: 'long_fact',
+            primaryDomain: 'ceza',
+            coreIssue: 'Uyusturucu madde ticareti ile kullanmak icin bulundurma ayrimi ve ticaret kastinin ispatlanamamasi tartisilmaktadir.',
+            retrievalConcepts: [
+                'isnat edilen sucun unsurlari',
+                'belge saglanmadigi icin tespit edilemedi',
+                'sanik lehine emsal karar aramasi talep etmistir',
+            ],
+            supportConcepts: [
+                'uyusturucu madde ticareti',
+                'kullanmak icin bulundurma',
+                'ticaret kasti',
+                'delil yetersizligi',
+            ],
+            searchQuery: 'sanik lehine emsal karar ararmisin isnat edilen sucun unsurlari belge saglanmadigi icin tespit edilemedi',
+            semanticQuery: 'Uyusturucu madde ticareti ile kullanmak icin bulundurma ayrimi tartisilmaktadir.',
+            sourceTargets: ['yargitay'],
+        }, 'all');
+
+        const combinedSearchText = [
+            plan.searchQuery,
+            ...(plan.searchClauses || []),
+        ].join(' ');
+
+        expect(plan.searchQuery).toContain('uyusturucu madde ticareti');
+        expect(plan.searchQuery).toContain('kullanmak icin bulundurma');
+        expect(combinedSearchText).not.toMatch(/emsal karar|ararmisin|tespit edilemedi|belge saglanmadigi|isnat edilen sucun unsurlari/i);
+    });
+
+    it('does not inject TCK 191 possession-defense terms into neutral TCK 188 trade evidence plans', () => {
+        const { plan } = validateAndRepairPlan({
+            rawText: 'TCK 188 uyusturucu madde ticareti dosyasinda paketleme, hassas terazi, tanik ve ticaret kastinin delil degerlendirmesi tartisilmaktadir.',
+            plan: {
+                queryMode: 'long_fact',
+                primaryDomain: 'ceza',
+                coreIssue: 'Uyusturucu madde ticareti sucunda ticaret kastinin delillerle ispatlanmasi',
+                retrievalConcepts: ['tck 188', 'tck 191', 'uyusturucu madde ticareti'],
+                supportConcepts: ['ticaret kasti', 'kullanmak icin bulundurma', 'paketleme'],
+                evidenceConcepts: ['hassas terazi', 'tanik'],
+                sourceTargets: ['yargitay'],
+            },
+        });
+        const combinedSearchText = [
+            plan.searchQuery,
+            ...(plan.searchClauses || []),
+            ...(plan.retrievalConcepts || []),
+            ...(plan.supportConcepts || []),
+        ].join(' ').toLocaleLowerCase('tr-TR');
+
+        expect(combinedSearchText).toContain('tck 188');
+        expect(combinedSearchText).toContain('uyusturucu madde ticareti');
+        expect(combinedSearchText).not.toMatch(/tck 191|kullanmak icin bulundurma|kisisel kullanim|kullanim siniri/);
+    });
+
+    it('keeps TCK 191 terms when the raw text explicitly raises possession defense', () => {
+        const { plan } = validateAndRepairPlan({
+            rawText: 'TCK 188 isnadina karsi TCK 191 kullanmak icin bulundurma ve kisisel kullanim siniri savunmasi tartisilmaktadir.',
+            plan: {
+                queryMode: 'long_fact',
+                primaryDomain: 'ceza',
+                coreIssue: 'Uyusturucu madde ticareti ile kullanmak icin bulundurma ayrimi',
+                retrievalConcepts: ['tck 188', 'tck 191', 'uyusturucu madde ticareti'],
+                supportConcepts: ['kullanmak icin bulundurma', 'kisisel kullanim siniri'],
+                sourceTargets: ['yargitay'],
+            },
+        });
+        const combinedSearchText = [
+            plan.searchQuery,
+            ...(plan.searchClauses || []),
+            ...(plan.retrievalConcepts || []),
+            ...(plan.supportConcepts || []),
+        ].join(' ').toLocaleLowerCase('tr-TR');
+
+        expect(combinedSearchText).toContain('tck 191');
+        expect(combinedSearchText).toContain('kullanmak icin bulundurma');
+    });
+
+    it('strips chamber and source names from search concepts', () => {
+        const plan = normalizeAiLegalSearchPlan({
+            queryMode: 'long_fact',
+            primaryDomain: 'aile',
+            coreIssue: '6284 sayili kanun kapsaminda koruyucu tedbir ve uzaklastirma kosullari',
+            retrievalConcepts: ['6284 sayili kanun', 'koruyucu tedbir', 'raporu ceza dairesi'],
+            supportConcepts: ['uzaklastirma', 'Yargitay hukuk dairesi'],
+            searchQuery: '6284 sayili kanun koruyucu tedbir raporu ceza dairesi',
+            sourceTargets: ['yargitay'],
+        }, 'all');
+        const combinedSearchText = [
+            plan.searchQuery,
+            ...(plan.searchClauses || []),
+            ...(plan.retrievalConcepts || []),
+            ...(plan.supportConcepts || []),
+        ].join(' ').toLocaleLowerCase('tr-TR');
+
+        expect(combinedSearchText).toContain('6284 sayili kanun');
+        expect(combinedSearchText).toContain('koruyucu tedbir');
+        expect(combinedSearchText).not.toMatch(/ceza dairesi|hukuk dairesi|yargitay/);
+    });
+
     it('uses keyword searchQuery as the first case-like search clause', () => {
         const searchQuery = buildSearchQuery({
             queryMode: 'long_fact',
@@ -232,7 +333,7 @@ describe('legal search plan normalization', () => {
         expect(plan.targetSources).toEqual(['yargitay', 'uyap']);
     });
 
-    it('adds a fitting chamber hint for non-ceza domains when AI leaves it empty', () => {
+    it('does not add a chamber hint for non-ceza domains when AI leaves it empty', () => {
         const plan = normalizeAiLegalSearchPlan({
             primaryDomain: 'is_hukuku',
             coreIssue: 'Gecersiz fesih nedeniyle ise iade talebi',
@@ -241,7 +342,7 @@ describe('legal search plan normalization', () => {
             sourceTargets: ['yargitay'],
         }, 'all');
 
-        expect(plan.optionalBirimCodes).toEqual(expect.arrayContaining(['H9']));
+        expect(plan.optionalBirimCodes).toEqual([]);
     });
 
     it('emits structured validation warnings when evidence terms move buckets and source drifts', () => {
@@ -368,6 +469,7 @@ describe('legal search plan normalization', () => {
         const result = await generateLegalSearchPlanWithDiagnostics({
             rawText: 'Sanigin uzerinde paketleme bulunmayan ancak kullanim siniri tartismasi iceren uzun ceza metni. '.repeat(8),
             preferredSource: 'all',
+            userRole: 'Sanik',
             generateStructuredJsonImpl: mockGenerateStructuredJson,
         });
 
@@ -382,13 +484,23 @@ describe('legal search plan normalization', () => {
             { term: 'paketleme', to: 'evidenceConcepts', reason: 'delil_sinyali' },
         ]);
         expect(instructions[0]).toContain('Sen uzun Turk hukuku metnini arama oncesi ayiklayan AI okuyucusun.');
+        expect(result.planDiagnostics.readerProfile.role).toBe('Sanik');
+        expect(result.planDiagnostics.readerProfile.task).toContain('Lehe/savunma odakli');
+        expect(instructions[1]).toContain('Kullanici bir Sanik olarak arama yapiyor');
+        expect(instructions[2]).toContain('Kullanici bir Sanik olarak arama yapiyor');
         expect(instructions[2]).toContain('searchQuery alani Yargi MCPdeki initial_keyword rolunu tasir');
         expect(instructions[2]).toContain('virgulle ayir');
+        expect(instructions[2]).toContain('somut hukuki alt turu koru');
+        expect(instructions[2]).toContain('Kardes veya daha genis kavramlara');
+        expect(instructions[2]).not.toContain('C(Daire)');
+        expect(instructions[2]).not.toContain('Hedef daire');
         expect(instructions[2]).toContain('Olay anlatiminda yerel mahkeme, ilk derece, istinaf sureci veya onceki karar gecmesi tek basina uyap secme nedeni degildir.');
-        expect(instructions[2]).toContain('optionalBirimCodes alanini yalnizca alan cok netse doldur');
+        expect(instructions[2]).toContain('optionalBirimCodes alani daire secimi icin kullanilmaz; her zaman bos birak');
         expect(instructions[3]).toContain('Asagidaki kavramlari retrievalConcepts alanina koyma');
         expect(instructions[3]).toContain('paketleme (delil_sinyali) -> evidenceConcepts');
         expect(instructions[4]).toContain('Review kontrolu: searchQuery uzunsa veya cumle halindeyse retrievalConcepts uzerinden kisalt.');
+        expect(instructions[4]).toContain('Review kontrolu: searchClauses ilk varyanti somut hukuki alt turu');
+        expect(instructions[4]).toContain('genis kardes kavramlar');
         expect(instructions[4]).toContain('Review kontrolu: yerel mahkeme veya istinaf gecmisi sadece olay anlatimindaysa uyapi sourceTargets icinden cikar.');
         expect(instructions[4]).toContain('"searchQuery"');
         expect(instructions[4]).toContain('"semanticQuery"');

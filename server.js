@@ -1,8 +1,8 @@
 import express from 'express';
-import 'dotenv/config';
+import dotenv from 'dotenv';
 import htmlToDocx from 'html-to-docx';
 import cors from 'cors';
-import { GoogleGenAI, Type } from '@google/genai';
+import { Type } from '@google/genai';
 import rateLimit from 'express-rate-limit';
 import slowDown from 'express-slow-down';
 import helmet from 'helmet';
@@ -25,6 +25,15 @@ import analyzeHandler from './backend/gemini/analyze.js';
 import webSearchHandler from './backend/gemini/web-search.js';
 import generatePetitionHandler from './backend/gemini/generate-petition.js';
 import chatHandler from './backend/gemini/chat.js';
+import tempUploadsHandler from './backend/storage/temp-uploads.js';
+import { getGeminiClient } from './backend/gemini/_shared.js';
+
+dotenv.config();
+dotenv.config({ path: '.env.local', override: false });
+
+if (process.env.NODE_ENV !== 'production' && !process.env.LEGAL_SEARCH_GLOBAL_TIMEOUT_MS) {
+    process.env.LEGAL_SEARCH_GLOBAL_TIMEOUT_MS = '420000';
+}
 
 import {
     cancelStripeSubscriptionForUser,
@@ -37,14 +46,7 @@ import {
 
 const app = express();
 const PORT = SERVER_CONFIG.PORT;
-const API_KEY = process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY;
-
-if (!API_KEY) {
-    console.error('? GEMINI_API_KEY (or VITE_GEMINI_API_KEY) is not defined in .env file');
-    process.exit(1);
-}
-
-const ai = new GoogleGenAI({ apiKey: API_KEY });
+const getInlineGeminiClient = () => getGeminiClient();
 
 // Security: API Key for legal backend endpoints (optional, set in .env)
 const LEGAL_BACKEND_API_KEY = process.env.LEGAL_BACKEND_API_KEY || process.env.SERVER_API_KEY;
@@ -343,9 +345,11 @@ app.post('/webhook', express.raw({ type: 'application/json', limit: '1mb' }), ha
 app.post('/api/billing/webhook', express.raw({ type: 'application/json', limit: '1mb' }), handleStripeWebhook);
 
 // Route-level body limits for heavier payload endpoints
-app.use('/api/gemini/analyze', express.json({ limit: process.env.ANALYZE_JSON_BODY_LIMIT || process.env.UPLOAD_JSON_BODY_LIMIT || '40mb' }));
-app.use('/api/gemini/chat', express.json({ limit: process.env.UPLOAD_JSON_BODY_LIMIT || '15mb' }));
-app.use('/api/word-assistant/respond', express.json({ limit: process.env.UPLOAD_JSON_BODY_LIMIT || '15mb' }));
+app.use('/api/temp-uploads', express.json({ limit: process.env.TEMP_UPLOAD_JSON_BODY_LIMIT || '1mb' }));
+app.use('/api/gemini/analyze', express.json({ limit: process.env.ANALYZE_JSON_BODY_LIMIT || process.env.UPLOAD_JSON_BODY_LIMIT || '80mb' }));
+app.use('/api/gemini/chat', express.json({ limit: process.env.UPLOAD_JSON_BODY_LIMIT || '30mb' }));
+app.use('/api/gemini/generate-petition', express.json({ limit: process.env.PETITION_JSON_BODY_LIMIT || process.env.UPLOAD_JSON_BODY_LIMIT || '30mb' }));
+app.use('/api/word-assistant/respond', express.json({ limit: process.env.UPLOAD_JSON_BODY_LIMIT || '30mb' }));
 app.use('/api/html-to-docx', express.json({ limit: process.env.DOC_JSON_BODY_LIMIT || '1mb' }));
 
 // Default body limits
@@ -656,6 +660,7 @@ app.all('/api/legal', (req, res) => legalActionHandler(req, res));
 app.all('/api/legal/search-decisions', (req, res) => legalSearchDecisionsHandler(req, res));
 app.all('/api/legal/get-document', (req, res) => legalGetDocumentHandler(req, res));
 app.all('/api/legal/karakazi-search', (req, res) => karakaziSearchHandler(req, res));
+app.all('/api/temp-uploads/:action', (req, res) => tempUploadsHandler(req, res));
 app.post('/api/word-assistant/respond', (req, res) => wordAssistantRespondHandler(req, res));
 
 // 1. Analyze Documents
@@ -669,6 +674,7 @@ app.post('/api/gemini/keywords', async (req, res) => {
         const systemInstruction = `Sen T?rk Hukuku alan?nda uzman, stratejik bir ara?t?rma asistan?s?n. G?revin, verilen vaka ?zetini analiz ederek, kullan?c?n?n '${userRole}' olan rol?n? hukuki olarak en g??l? konuma getirecek anahtar kelimeleri belirlemektir. Olu?turaca??n anahtar kelimeler, kullan?c?n?n lehine olan Yarg?tay kararlar?n?, mevzuat? ve hukuki arg?manlar? bulmaya odaklanmal?d?r. ??kt? olarak sadece 'keywords' anahtar?n? i?eren ve bu anahtar?n de?erinin bir string dizisi oldu?u bir JSON nesnesi d?nd?r.`;
         const promptText = `Sa?lanan vaka ?zeti:\n\n"${analysisText}"\n\nBu ?zete dayanarak... (k?salt?ld?)`; // Simplified prompt for brevity in this file context
 
+        const ai = getInlineGeminiClient();
         const response = await ai.models.generateContent({
             model,
             contents: promptText,
@@ -700,7 +706,6 @@ app.post('/api/gemini/legal-search-plan', legalSearchPlanHandler);
 app.post('/api/gemini/web-search', (req, res) => webSearchHandler(req, res));
 
 // 4. Generate Petition
-app.use('/api/gemini/generate-petition', express.json({ limit: process.env.PETITION_JSON_BODY_LIMIT || process.env.UPLOAD_JSON_BODY_LIMIT || '15mb' }));
 app.post('/api/gemini/generate-petition', (req, res) => generatePetitionHandler(req, res));
 
 const GEMINI_INLINE_SUPPORTED_MIME_TYPES = new Set([
@@ -1147,6 +1152,7 @@ METIN:
 """${textToRewrite}"""
 `;
 
+        const ai = getInlineGeminiClient();
         const response = await ai.models.generateContent({
             model,
             contents: promptText,
@@ -3056,9 +3062,3 @@ app.all('/api/announcements', (req, res) => announcementsHandler(req, res));
 app.listen(PORT, () => {
     console.warn(`Server running on http://localhost:${PORT}`);
 });
-
-
-
-
-
-

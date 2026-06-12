@@ -7,6 +7,20 @@ import { resolveLegalSearchContract } from '../lib/legal/legal-search-packet-ada
 import { extractLegalSearchDiagnostics } from '../src/utils/legalSearch';
 import { sanitizeLegalInput } from '../lib/legal/legal-text-utils.js';
 
+const expectSemanticOnlyPlan = (plan: any) => {
+    expect(plan?.suggestedCourt || '').toBe('');
+    expect(Array.isArray(plan?.primaryBirimCodes)).toBe(true);
+    expect(Array.isArray(plan?.secondaryBirimCodes)).toBe(true);
+    expect(plan?.routingMode).toBe('semantic_content');
+};
+
+const expectSemanticOnlyContext = (context: any) => {
+    expect(context?.suggestedCourt || '').toBe('');
+    expect(Array.isArray(context?.primaryBirimCodes)).toBe(true);
+    expect(Array.isArray(context?.secondaryBirimCodes)).toBe(true);
+    expect(context?.routingMode).toBe('semantic_content');
+};
+
 describe('legal search skill integration', () => {
     it('builds a ceza long_fact skill package for long iddianame-style drug files', async () => {
         const rawText = `
@@ -41,8 +55,70 @@ Sanik ise ele gecen maddenin kisisel kullanim amacli oldugunu ve ticaret kastini
             'parmak izi',
             'tanik',
         ]));
-        expect(strategyA?.primaryBirimCodes).toEqual(['C10']);
-        expect(strategyA?.secondaryBirimCodes).toEqual(expect.arrayContaining(['C8', 'C20']));
+        expectSemanticOnlyPlan(strategyA);
+    });
+
+    it('keeps C10 as non-binding metadata for TCK 188 package and seized-amount searches', () => {
+        const rawText = 'TCK 188 kapsaminda uyusturucu satisi, paketleme, ele gecirilen madde miktari';
+
+        const contract = resolveLegalSearchContract({
+            rawText,
+            preferredSource: 'all',
+        });
+
+        expect(contract.legalSearchPacket?.caseType).toBe('ceza_uyusturucu_paketleme');
+        expect(contract.legalSearchPacket?.preferredBirimCodes).toEqual(expect.arrayContaining(['C10', 'C8', 'C20']));
+        expect(contract.routingProfile?.primaryBirimCodes).toEqual(expect.arrayContaining(['C10']));
+        expect(contract.routingProfile?.routingMode).toBe('semantic_content');
+    });
+
+    it('builds a 6284 protection plan around the law and remedy, not generic protective-tedbir text', () => {
+        const contract = resolveLegalSearchContract({
+            rawText: '6284 uyarinca uzaklastirma, ortak konuttan uzaklastirma ve tedbir ihlali halinde zorlama hapsi talep ediliyor.',
+            preferredSource: 'all',
+        });
+
+        expect(contract.legalSearchPacket?.caseType).toBe('aile_6284');
+        expect(contract.routingProfile?.primaryBirimCodes).toEqual(expect.arrayContaining(['H2']));
+        expect(contract.routingProfile?.mustConcepts).toEqual(expect.arrayContaining(['6284', 'uzaklastirma']));
+        expect(contract.routingProfile?.supportConcepts).toEqual(expect.arrayContaining(['zorlama hapsi', 'ortak konut']));
+        expect(contract.aiSearchPlan?.candidateQueries?.join(' ')).toContain('zorlama hapsi');
+    });
+
+    it('routes muris muvazaasi with tapu iptali and tescil to property unless inheritance remedies dominate', () => {
+        const propertyContract = resolveLegalSearchContract({
+            rawText: 'Muris muvazaasi nedeniyle tapu iptali ve tescil davasinda tasinmaz devrinin muvazaali oldugu ileri surulmektedir.',
+            preferredSource: 'all',
+        });
+        const inheritanceContract = resolveLegalSearchContract({
+            rawText: 'Muris muvazaasi, tenkis, sakli pay ve miras payinin korunmasi birlikte tartisilmaktadir.',
+            preferredSource: 'all',
+        });
+
+        expect(propertyContract.legalSearchPacket?.primaryDomain).toBe('gayrimenkul');
+        expect(propertyContract.legalSearchPacket?.caseType).toBe('gayrimenkul_tapu');
+        expect(propertyContract.routingProfile?.primaryBirimCodes).toEqual(expect.arrayContaining(['H1']));
+        expect(propertyContract.routingProfile?.supportConcepts || []).not.toContain('sakli pay');
+        expect(inheritanceContract.legalSearchPacket?.primaryDomain).toBe('miras');
+    });
+
+    it('keeps 270-hour overtime and construction-contract metadata general rather than legacy-only', () => {
+        const overtimeContract = resolveLegalSearchContract({
+            rawText: 'Yillik 270 saat uzeri fazla calisma icin iscinin yazili onayi, bordro ve puantaj kayitlari tartisiliyor.',
+            preferredSource: 'all',
+        });
+        const constructionContract = resolveLegalSearchContract({
+            rawText: 'Arsa payi karsiligi insaat sozlesmesinde yuklenici temerrudu, eksik imalat ve gecikme tazminati isteniyor.',
+            preferredSource: 'all',
+        });
+
+        expect(overtimeContract.legalSearchPacket?.caseType).toBe('is_hukuku_fazla_calisma_270_saat');
+        expect(overtimeContract.routingProfile?.primaryBirimCodes).toEqual(expect.arrayContaining(['H9']));
+        expect(overtimeContract.routingProfile?.supportConcepts).toEqual(expect.arrayContaining(['iscinin onayi']));
+
+        expect(constructionContract.legalSearchPacket?.caseType).toBe('borclar_arsa_payi_karsiligi_insaat');
+        expect(constructionContract.routingProfile?.primaryBirimCodes).toEqual(expect.arrayContaining(['H6']));
+        expect(constructionContract.routingProfile?.secondaryBirimCodes).toEqual(expect.arrayContaining(['H15', 'H23']));
     });
 
     it('routes hakaret dosyalarini 4. ceza dairesi odakli skill ile kurar', () => {
@@ -58,8 +134,8 @@ suclarindan ceza davasi acilmistir. Sosyal medya paylasimlari, tanik anlatimlari
 
         expect(skillPackage?.primaryDomain).toBe('ceza');
         expect(skillPackage?.context?.subdomain).toBe('ceza_hakaret_kamu_duzeni');
-        expect(skillPackage?.context?.suggestedCourt).toBe('4. Ceza Dairesi');
-        expect(skillPackage?.strategies?.[0]?.plan?.primaryBirimCodes).toEqual(['C4']);
+        expectSemanticOnlyContext(skillPackage?.context);
+        expectSemanticOnlyPlan(skillPackage?.strategies?.[0]?.plan);
     });
 
     it('routes cinsel istismar dosyalarini 9. ceza dairesi odakli skill ile kurar', () => {
@@ -75,8 +151,8 @@ Magdur beyani, adli tip raporu ve psikolog gorusu dosyada degerlendirilmektedir.
 
         expect(skillPackage?.primaryDomain).toBe('ceza');
         expect(skillPackage?.context?.subdomain).toBe('ceza_cinsel');
-        expect(skillPackage?.context?.suggestedCourt).toBe('9. Ceza Dairesi');
-        expect(skillPackage?.strategies?.[0]?.plan?.primaryBirimCodes).toEqual(['C9']);
+        expectSemanticOnlyContext(skillPackage?.context);
+        expectSemanticOnlyPlan(skillPackage?.strategies?.[0]?.plan);
     });
 
     it('routes kacakcilik dosyalarini 7. ceza dairesi odakli skill ile kurar', () => {
@@ -92,8 +168,8 @@ arama tutanaklari, irsaliyeler ve faturalar tartisilmaktadir.
 
         expect(skillPackage?.primaryDomain).toBe('ceza');
         expect(skillPackage?.context?.subdomain).toBe('ceza_kacakcilik_bankacilik');
-        expect(skillPackage?.context?.suggestedCourt).toBe('7. Ceza Dairesi');
-        expect(skillPackage?.strategies?.[0]?.plan?.primaryBirimCodes).toEqual(['C7']);
+        expectSemanticOnlyContext(skillPackage?.context);
+        expectSemanticOnlyPlan(skillPackage?.strategies?.[0]?.plan);
     });
 
     it('routes trafik taksir dosyalarini 12. ceza dairesi odakli skill ile kurar', () => {
@@ -109,8 +185,8 @@ bilirkişi raporu, trafik tutanagi ve kusur dagilimi tartisilmaktadir.
 
         expect(skillPackage?.primaryDomain).toBe('ceza');
         expect(skillPackage?.context?.subdomain).toBe('ceza_taksir_ozel_hayat_trafik');
-        expect(skillPackage?.context?.suggestedCourt).toBe('12. Ceza Dairesi');
-        expect(skillPackage?.strategies?.[0]?.plan?.primaryBirimCodes).toEqual(['C12']);
+        expectSemanticOnlyContext(skillPackage?.context);
+        expectSemanticOnlyPlan(skillPackage?.strategies?.[0]?.plan);
     });
 
     it('routes aile metinlerini aile skilline yonlendirir', () => {
@@ -129,9 +205,8 @@ Cocugun ustun yarari, kisisel iliski duzeni ve sosyal inceleme raporu dosyada ta
         expect(skillPackage?.context?.domainLabel).toBe('Aile hukuku');
         expect(skillPackage?.context?.strictResultMode).toBe(true);
         expect(skillPackage?.context?.subdomain).toBe('aile_bosanma');
-        expect(skillPackage?.context?.suggestedCourt).toBe('2. Hukuk Dairesi');
-        expect(skillPackage?.strategies?.[0]?.plan?.primaryBirimCodes).toEqual(['H2']);
-        expect(skillPackage?.strategies?.[0]?.plan?.routingMode).toBe('hard_primary');
+        expectSemanticOnlyContext(skillPackage?.context);
+        expectSemanticOnlyPlan(skillPackage?.strategies?.[0]?.plan);
         expect(skillPackage?.strategies?.map((item) => item.plan.strategyCode)).toEqual(['A', 'B', 'C']);
         expect(skillPackage?.strategies?.[0]?.plan?.retrievalConcepts).toEqual(expect.arrayContaining([
             'bosanma',
@@ -155,10 +230,8 @@ IIK 67 kapsamindaki kosullari, ticari defterleri, faturalar ile mutabakat kayitl
         expect(skillPackage?.primaryDomain).toBe('icra');
         expect(skillPackage?.context?.strictResultMode).toBe(true);
         expect(skillPackage?.context?.subdomain).toBe('icra_ticari_itirazin_iptali');
-        expect(skillPackage?.context?.suggestedCourt).toBe('11. Hukuk Dairesi');
-        expect(skillPackage?.strategies?.[0]?.plan?.primaryBirimCodes).toEqual(['H11']);
-        expect(skillPackage?.strategies?.[0]?.plan?.secondaryBirimCodes).toEqual(['H19']);
-        expect(skillPackage?.strategies?.[0]?.plan?.routingMode).toBe('primary_secondary');
+        expectSemanticOnlyContext(skillPackage?.context);
+        expectSemanticOnlyPlan(skillPackage?.strategies?.[0]?.plan);
         expect(skillPackage?.strategies?.[0]?.plan?.searchClauses).toEqual(expect.arrayContaining([
             'itirazin iptali cari hesap alacagi icra inkar tazminati',
             'menfi tespit istirdat icra takibi',
@@ -185,9 +258,8 @@ sebepleriyle takip hukukuna iliskin sikayetlerini ileri surmustur.
         expect(skillPackage?.active).toBe(true);
         expect(skillPackage?.primaryDomain).toBe('icra');
         expect(skillPackage?.context?.subdomain).toBe('icra_itirazin_kaldirilmasi_sikayet');
-        expect(skillPackage?.context?.suggestedCourt).toBe('12. Hukuk Dairesi');
-        expect(skillPackage?.strategies?.[0]?.plan?.primaryBirimCodes).toEqual(['H12']);
-        expect(skillPackage?.strategies?.[0]?.plan?.routingMode).toBe('hard_primary');
+        expectSemanticOnlyContext(skillPackage?.context);
+        expectSemanticOnlyPlan(skillPackage?.strategies?.[0]?.plan);
     });
 
     it('routes idare metinlerini idare skilline yonlendirir', () => {
@@ -206,8 +278,7 @@ orantililik ilkesinin, kazanilmis hak iddiasinin ve belediye islemlerinin sonucl
         expect(skillPackage?.context?.domainLabel).toBe('Idare hukuku');
         expect(skillPackage?.context?.subdomain).toBe('idare_imar');
         expect(skillPackage?.sourceTargets).toEqual(expect.arrayContaining(['danistay']));
-        expect(skillPackage?.strategies?.[0]?.plan?.primaryBirimCodes).toEqual(['D6']);
-        expect(skillPackage?.strategies?.[0]?.plan?.routingMode).toBe('hard_primary');
+        expectSemanticOnlyPlan(skillPackage?.strategies?.[0]?.plan);
         expect(skillPackage?.strategies?.[0]?.plan?.retrievalConcepts).toEqual(expect.arrayContaining([
             'imar para cezasi',
         ]));
@@ -231,7 +302,7 @@ haksiz rekabetin durdurulmasi ve markanin hukumsuzlugu taleplerini ileri surmekt
         expect(skillPackage?.active).toBe(true);
         expect(skillPackage?.primaryDomain).toBe('ticaret');
         expect(skillPackage?.context?.subdomain).toBe('ticaret_marka_iltibas');
-        expect(skillPackage?.context?.suggestedCourt).toBe('11. Hukuk Dairesi');
+        expectSemanticOnlyContext(skillPackage?.context);
         expect(skillPackage?.strategies?.[0]?.plan?.searchClauses).toEqual(expect.arrayContaining([
             '+\"marka\" +\"karistirilma ihtimali\" +\"haksiz rekabet\"',
         ]));
@@ -263,7 +334,7 @@ haksiz rekabetin durdurulmasi ve markanin hukumsuzlugu taleplerini ileri surmekt
     });
 
     it('repairs mojibake text before planning', () => {
-        const repaired = sanitizeLegalInput('MÃ¼vekkil hatalÄ± EFT nedeniyle parayi geri alamadi.');
+        const repaired = sanitizeLegalInput(`M${'\u00c3\u00bc'}vekkil hatal${'\u00c4\u00b1'} EFT nedeniyle parayi geri alamadi.`);
         expect(repaired.encodingRepaired).toBe(true);
         expect(repaired.text).toContain('Müvekkil');
         expect(repaired.text).toContain('hatalı EFT');
@@ -282,6 +353,53 @@ Idare Mahkemesinde bu islemlerin iptali icin davalar acmis, hizmet kusuru ve tam
 
         expect(skillPackage?.primaryDomain).toBe('idare');
         expect(skillPackage?.sourceTargets).toEqual(expect.arrayContaining(['danistay']));
+    });
+
+    it('routes kamu ihale yasaklama metinlerini anayasa yerine danistay idareye zorlar', () => {
+        const skillPackage = buildSkillBackedSearchPackage({
+            rawText: [
+                'Davaci sirket kamu ihalesinde sozlesmeye davet edilmis, gecici teminat ve 4734 kapsaminda ihaleden yasaklama islemi tesis edilmistir.',
+                'Mucbir sebep, 4735 sayili Kanun, olcululuk, kusur ve yasaklama kararinin sebep unsuru tartisilmaktadir.',
+            ].join(' '),
+            preferredSource: 'all',
+        });
+
+        expect(skillPackage?.primaryDomain).toBe('idare');
+        expect(skillPackage?.context?.subdomain).toBe('idare_kamu_ihale_yasaklama');
+        expect(skillPackage?.sourceTargets).toEqual(expect.arrayContaining(['danistay']));
+        expectSemanticOnlyPlan(skillPackage?.strategies?.[0]?.plan);
+        expect(skillPackage?.strategies?.[0]?.plan?.searchClauses?.join(' ')).not.toContain('anayasa');
+    });
+
+    it('routes bilisim dolandiricilik metinlerini uyusturucu sorgularina kaydirmaz', () => {
+        const skillPackage = buildSkillBackedSearchPackage({
+            rawText: [
+                'Sanik hakkinda TCK 158 kapsaminda bilisim sistemi kullanilarak nitelikli dolandiricilik iddiasi vardir.',
+                'Internet bankaciligi, banka hesabi, para transferi, IP log ve dijital delil tartisilmaktadir.',
+            ].join(' '),
+            preferredSource: 'all',
+        });
+
+        expect(skillPackage?.primaryDomain).toBe('ceza');
+        expect(skillPackage?.context?.subdomain).toBe('ceza_bilisim_dolandiricilik');
+        expectSemanticOnlyPlan(skillPackage?.strategies?.[0]?.plan);
+        expect(skillPackage?.strategies?.[0]?.plan?.searchClauses?.join(' ')).toContain('dolandiricilik');
+        expect(skillPackage?.strategies?.[0]?.plan?.searchClauses?.join(' ')).not.toContain('uyusturucu');
+    });
+
+    it('routes sendikal fesih metinlerini ise iade icinde sendikal profile tasir', () => {
+        const skillPackage = buildSkillBackedSearchPackage({
+            rawText: [
+                'Davaci isci sendika uyeligi ve sendikal orgutlenme nedeniyle performans bahanesiyle isten cikarildigini ileri surmektedir.',
+                'Sendikal fesih, ise iade, gecersiz fesih ve sendikal tazminat talepleri tartisilmaktadir.',
+            ].join(' '),
+            preferredSource: 'all',
+        });
+
+        expect(skillPackage?.primaryDomain).toBe('is_hukuku');
+        expect(skillPackage?.context?.subdomain).toBe('is_hukuku_sendikal_fesih');
+        expectSemanticOnlyPlan(skillPackage?.strategies?.[0]?.plan);
+        expect(skillPackage?.strategies?.[0]?.plan?.searchClauses?.join(' ')).toContain('sendikal');
     });
 
     it('repairs generic hard-case diagnosis into the real legal institution', async () => {
@@ -331,7 +449,7 @@ Muvekkilim, mobil bankacilik uzerinden sirketinin tedarikcisine odeme yapacakken
         expect(strategies[0].plan.searchClauses).toEqual(expect.arrayContaining([
             '+\"kullanmak icin bulundurma\" +\"kisisel kullanim siniri\" +\"beraat\"',
         ]));
-        expect(strategies[0].plan.suggestedCourt).toContain('10. Ceza Dairesi');
+        expectSemanticOnlyPlan(strategies[0].plan);
     });
 
     it('splits anayasa bireysel basvuru ile norm denetimini ayri skill planlarina ayirir', () => {
@@ -375,13 +493,82 @@ ve olcululuk yonunden norm denetimi yoluna gidilmesini tartismistir.
         });
 
         expect(genelKurulPackage?.context?.subdomain).toBe('ticaret_genel_kurul');
-        expect(genelKurulPackage?.strategies?.[0]?.plan?.primaryBirimCodes).toEqual(['H11']);
+        expectSemanticOnlyPlan(genelKurulPackage?.strategies?.[0]?.plan);
         expect(genelKurulPackage?.strategies?.[0]?.plan?.denyConcepts).toEqual(expect.arrayContaining(['icra', 'kambiyo']));
 
         expect(markaPackage?.context?.subdomain).toBe('ticaret_marka_iltibas');
-        expect(markaPackage?.strategies?.[0]?.plan?.primaryBirimCodes).toEqual(['H11']);
+        expectSemanticOnlyPlan(markaPackage?.strategies?.[0]?.plan);
         expect(markaPackage?.strategies?.[0]?.plan?.denyConcepts).toEqual(expect.arrayContaining(['tapu', 'cari hesap']));
     });
+
+    it('uses contrast wording to avoid routing excluded topics as the main issue', () => {
+        const genelKurulPackage = buildSkillBackedSearchPackage({
+            rawText: [
+                'Anonim sirket genel kurul kararlarinin iptali, TTK 445, TTK 446, pay sahipligi ve cagri usulsuzlugu konulu emsal araniyor.',
+                'Arama marka kararlarini degil, anonim sirket genel kurul iptali kararlarini bulmalidir.',
+                'Yonetim kurulu karari iptali veya marka iltibas sonucu degil, pay sahibinin dava hakki tartisilmaktadir.',
+            ].join(' '),
+            preferredSource: 'all',
+        });
+        const ailePackage = buildSkillBackedSearchPackage({
+            rawText: [
+                '6284 sayili Kanun kapsaminda musterek konuttan uzaklastirma, ortak konutun korunan kisiye tahsisi ve zorlama hapsi emsali araniyor.',
+                'Arama bosanma nafaka velayet kararlarini degil, 6284 kapsaminda koruyucu tedbir kararlarini oncelemelidir.',
+            ].join(' '),
+            preferredSource: 'all',
+        });
+
+        expect(genelKurulPackage?.context?.subdomain).toBe('ticaret_genel_kurul');
+        expect(genelKurulPackage?.strategies?.[0]?.plan?.searchClauses?.join(' ')).toContain('genel kurul');
+        expect(genelKurulPackage?.strategies?.[0]?.plan?.searchClauses?.join(' ')).not.toContain('marka');
+
+        expect(ailePackage?.context?.subdomain).toBe('aile_6284');
+        expect(ailePackage?.strategies?.[0]?.plan?.searchClauses?.join(' ')).toContain('6284');
+        expect(ailePackage?.strategies?.[0]?.plan?.searchClauses?.join(' ')).not.toContain('bosanma');
+    });
+
+    it('does not let generic fair-trial boilerplate override imar routing', async () => {
+        const skillPackage = buildSkillBackedSearchPackage({
+            rawText: [
+                'Davaci sirket belediyeden aldigi yapi ruhsati ile insaata baslamis, sonradan imar plani degismis ve yikim karari verilmistir.',
+                'Uyusmazlik imar plani, yapi ruhsati, kazanilmis hak, encumen karari ve yikim isleminin hukuka uygunluguna iliskindir.',
+                'Dosyada usul ekonomisi ile adil yargilanma dengesinin nasil kurulacagi da tartisilacaktir.',
+            ].join(' '),
+            preferredSource: 'all',
+        });
+        const { __testables } = await import('../lib/legal/simpleBedestenService.js');
+
+        expect(skillPackage?.primaryDomain).toBe('idare');
+        expect(skillPackage?.context?.subdomain).toBe('idare_imar');
+        expect(__testables.inferPrimaryDomain({
+            effectiveText: [
+                'imar plani yapi ruhsati yikim karari kazanilmis hak belediye',
+                'adil yargilanma gerekceli karar',
+            ].join(' '),
+            source: 'all',
+            filters: {},
+        })).toBe('idare');
+    }, 15000);
+
+    it('keeps construction contract disputes in borclar even when permit background exists', async () => {
+        const rawText = [
+            'Arsa payi karsiligi insaat sozlesmesinde yuklenici eksik imalat, ayipli is ve gecikme tazminati nedeniyle sorumludur.',
+            'Dosyada yapi ruhsati ve belediye yazismalari arka plan olarak gecmektedir.',
+        ].join(' ');
+        const skillPackage = buildSkillBackedSearchPackage({
+            rawText,
+            preferredSource: 'all',
+        });
+        const { __testables } = await import('../lib/legal/simpleBedestenService.js');
+
+        expect(skillPackage?.primaryDomain).toBe('borclar');
+        expect(skillPackage?.context?.subdomain).toBe('borclar_arsa_payi_karsiligi_insaat');
+        expect(__testables.inferPrimaryDomain({
+            effectiveText: rawText,
+            source: 'all',
+            filters: {},
+        })).toBe('borclar');
+    }, 15000);
 
     it('builds routing profile with anayasa source-first policy and D3 tax chamber group', () => {
         const anayasaContract = resolveLegalSearchContract({
@@ -403,15 +590,16 @@ ve olcululuk yonunden norm denetimi yoluna gidilmesini tartismistir.
 
         expect(anayasaContract.legalSearchPacket?.caseType).toBe('anayasa_bireysel_basvuru_makul_sure');
         expect(anayasaContract.routingProfile?.sourcePolicy).toBe('anayasa');
-        expect(anayasaContract.routingProfile?.routingMode).toBe('source_first');
+        expect(anayasaContract.routingProfile?.routingMode).toBe('semantic_content');
         expect(anayasaContract.routingProfile?.primaryBirimCodes).toEqual([]);
+        expect(anayasaContract.routingProfile?.secondaryBirimCodes).toEqual([]);
         expect(anayasaContract.routingProfile?.strictMatchMode).toBe('must_support');
         expect(anayasaContract.routingProfile?.mustConcepts).toEqual(expect.arrayContaining(['bireysel basvuru', 'makul sure']));
 
         expect(vergiContract.legalSearchPacket?.caseType).toBe('vergi_kdv_sahte_fatura');
-        expect(vergiContract.routingProfile?.primaryBirimCodes).toEqual(['D3']);
-        expect(vergiContract.routingProfile?.secondaryBirimCodes).toEqual(['VDDK']);
-        expect(vergiContract.routingProfile?.routingMode).toBe('primary_secondary');
+        expect(vergiContract.routingProfile?.primaryBirimCodes).toEqual(expect.arrayContaining(['D3']));
+        expect(Array.isArray(vergiContract.routingProfile?.secondaryBirimCodes)).toBe(true);
+        expect(vergiContract.routingProfile?.routingMode).toBe('semantic_content');
     });
 
     it('routes borclar kira metinlerini H3 primary with H12 and H11 secondary support', () => {
@@ -422,9 +610,7 @@ ve olcululuk yonunden norm denetimi yoluna gidilmesini tartismistir.
 
         expect(skillPackage?.primaryDomain).toBe('borclar');
         expect(skillPackage?.context?.subdomain).toBe('borclar_kira');
-        expect(skillPackage?.strategies?.[0]?.plan?.primaryBirimCodes).toEqual(['H3']);
-        expect(skillPackage?.strategies?.[0]?.plan?.secondaryBirimCodes).toEqual(['H12', 'H11']);
-        expect(skillPackage?.strategies?.[0]?.plan?.routingMode).toBe('primary_secondary');
+        expectSemanticOnlyPlan(skillPackage?.strategies?.[0]?.plan);
     });
 
     it('routes gayrimenkul tapu ve muris muvazaasi metinlerini H1 hard primary ile kurar', () => {
@@ -435,9 +621,7 @@ ve olcululuk yonunden norm denetimi yoluna gidilmesini tartismistir.
 
         expect(skillPackage?.primaryDomain).toBe('gayrimenkul');
         expect(skillPackage?.context?.subdomain).toBe('gayrimenkul_tapu');
-        expect(skillPackage?.strategies?.[0]?.plan?.primaryBirimCodes).toEqual(['H1']);
-        expect(skillPackage?.strategies?.[0]?.plan?.secondaryBirimCodes).toEqual([]);
-        expect(skillPackage?.strategies?.[0]?.plan?.routingMode).toBe('hard_primary');
+        expectSemanticOnlyPlan(skillPackage?.strategies?.[0]?.plan);
     });
 
     it('routes konkordato ve iflas metinlerini H6 primary with H23 legacy secondary support', () => {
@@ -448,9 +632,7 @@ ve olcululuk yonunden norm denetimi yoluna gidilmesini tartismistir.
 
         expect(skillPackage?.primaryDomain).toBe('ticaret');
         expect(skillPackage?.context?.subdomain).toBe('ticaret_konkordato_iflas');
-        expect(skillPackage?.strategies?.[0]?.plan?.primaryBirimCodes).toEqual(['H6']);
-        expect(skillPackage?.strategies?.[0]?.plan?.secondaryBirimCodes).toEqual(['H23']);
-        expect(skillPackage?.strategies?.[0]?.plan?.routingMode).toBe('primary_secondary');
+        expectSemanticOnlyPlan(skillPackage?.strategies?.[0]?.plan);
     });
 
     it('routes tuketici ayipli mal metinlerini H3 hard primary ile kurar', () => {
@@ -461,8 +643,7 @@ ve olcululuk yonunden norm denetimi yoluna gidilmesini tartismistir.
 
         expect(skillPackage?.primaryDomain).toBe('tuketici');
         expect(skillPackage?.context?.subdomain).toBe('tuketici_ayipli_mal');
-        expect(skillPackage?.strategies?.[0]?.plan?.primaryBirimCodes).toEqual(['H3']);
-        expect(skillPackage?.strategies?.[0]?.plan?.routingMode).toBe('hard_primary');
+        expectSemanticOnlyPlan(skillPackage?.strategies?.[0]?.plan);
     });
 
     it('routes sigorta trafik uyusmazliklarini H4 primary with H11 secondary support', () => {
@@ -472,9 +653,7 @@ ve olcululuk yonunden norm denetimi yoluna gidilmesini tartismistir.
         });
 
         expect(skillPackage?.primaryDomain).toBe('sigorta');
-        expect(skillPackage?.strategies?.[0]?.plan?.primaryBirimCodes).toEqual(['H4']);
-        expect(skillPackage?.strategies?.[0]?.plan?.secondaryBirimCodes).toEqual(['H11']);
-        expect(skillPackage?.strategies?.[0]?.plan?.routingMode).toBe('primary_secondary');
+        expectSemanticOnlyPlan(skillPackage?.strategies?.[0]?.plan);
     });
 
     it('routes miras muris muvazaasi metinlerini H1 primary with H7 secondary support', () => {
@@ -485,9 +664,7 @@ ve olcululuk yonunden norm denetimi yoluna gidilmesini tartismistir.
 
         expect(skillPackage?.primaryDomain).toBe('miras');
         expect(skillPackage?.context?.subdomain).toBe('miras_muris_muvazaasi');
-        expect(skillPackage?.strategies?.[0]?.plan?.primaryBirimCodes).toEqual(['H1']);
-        expect(skillPackage?.strategies?.[0]?.plan?.secondaryBirimCodes).toEqual(['H7']);
-        expect(skillPackage?.strategies?.[0]?.plan?.routingMode).toBe('primary_secondary');
+        expectSemanticOnlyPlan(skillPackage?.strategies?.[0]?.plan);
     });
 
     it('routes idare disiplin metinlerini D12 primary with D2 and D5 secondary support', () => {
@@ -498,9 +675,7 @@ ve olcululuk yonunden norm denetimi yoluna gidilmesini tartismistir.
 
         expect(skillPackage?.primaryDomain).toBe('idare');
         expect(skillPackage?.context?.subdomain).toBe('idare_disiplin');
-        expect(skillPackage?.strategies?.[0]?.plan?.primaryBirimCodes).toEqual(['D12']);
-        expect(skillPackage?.strategies?.[0]?.plan?.secondaryBirimCodes).toEqual(['D2', 'D5']);
-        expect(skillPackage?.strategies?.[0]?.plan?.routingMode).toBe('primary_secondary');
+        expectSemanticOnlyPlan(skillPackage?.strategies?.[0]?.plan);
     });
 
     it('routes vergi gumruk otv metinlerini D7 primary with VDDK secondary support', () => {
@@ -511,9 +686,7 @@ ve olcululuk yonunden norm denetimi yoluna gidilmesini tartismistir.
 
         expect(skillPackage?.primaryDomain).toBe('vergi');
         expect(skillPackage?.context?.subdomain).toBe('vergi_gumruk_otv');
-        expect(skillPackage?.strategies?.[0]?.plan?.primaryBirimCodes).toEqual(['D7']);
-        expect(skillPackage?.strategies?.[0]?.plan?.secondaryBirimCodes).toEqual(['VDDK']);
-        expect(skillPackage?.strategies?.[0]?.plan?.routingMode).toBe('primary_secondary');
+        expectSemanticOnlyPlan(skillPackage?.strategies?.[0]?.plan);
     });
 
     it('surfaces skill diagnostics and zero-result messaging to the frontend helper', () => {
@@ -556,7 +729,7 @@ ve olcululuk yonunden norm denetimi yoluna gidilmesini tartismistir.
 
         expect(meskeniyet?.primaryDomain).toBe('icra');
         expect(meskeniyet?.context?.subdomain).toBe('icra_meskeniyet');
-        expect(meskeniyet?.strategies?.[0]?.plan?.primaryBirimCodes).toEqual(['H12']);
+        expectSemanticOnlyPlan(meskeniyet?.strategies?.[0]?.plan);
 
         expect(ihaleFeshi?.primaryDomain).toBe('icra');
         expect(ihaleFeshi?.context?.subdomain).toBe('icra_ihalenin_feshi');
@@ -620,6 +793,25 @@ ve olcululuk yonunden norm denetimi yoluna gidilmesini tartismistir.
             'paketleme',
             'hassas terazi',
         ]));
+    });
+
+    it('keeps ise iade and performans feshi as the primary issue when alacak signals are secondary', () => {
+        const skillPackage = buildSkillBackedSearchPackage({
+            rawText: [
+                'Isci, performans dusuklugu gerekcesiyle savunma alinmadan feshedilen is sozlesmesi icin ise iade istemektedir.',
+                'Feshin objektif kriterlere dayanmadigi, is guvencesi ve gecersiz fesih kosullarinin tartisilmasi gerektigi belirtilmistir.',
+                'Dosyada fazla mesai, bordro ve puantaj kayitlari yalnizca yan alacak olarak gecmektedir.',
+            ].join(' '),
+            preferredSource: 'all',
+        });
+
+        expect(skillPackage?.primaryDomain).toBe('is_hukuku');
+        expect(skillPackage?.context?.subdomain).toBe('is_hukuku_ise_iade');
+        expect(skillPackage?.strategies?.[0]?.plan?.retrievalConcepts).toEqual(expect.arrayContaining([
+            'ise iade',
+            'gecersiz fesih',
+        ]));
+        expect(skillPackage?.strategies?.[0]?.plan?.searchClauses?.join(' ')).not.toContain('fazla mesai puantaj');
     });
 
     it('splits borclar wave-1 intents into kira ihtiyaci and arsa payi karsiligi insaat variants', () => {

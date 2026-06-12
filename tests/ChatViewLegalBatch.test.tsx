@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChatView } from '../components/ChatView';
 import { buildLegalResearchBatchMessage } from '../lib/legal/chatLegalIntent';
 
@@ -10,6 +10,35 @@ vi.mock('../components/VoiceInputButton', () => ({
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
 
 describe('ChatView legal research batch', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+    });
+
+    it('renders the empty chat copy with Turkish characters', () => {
+        render(
+            <ChatView
+                messages={[]}
+                onSendMessage={() => undefined}
+                isLoading={false}
+                statusText=""
+                searchKeywords={[]}
+                setSearchKeywords={() => undefined}
+                webSearchResult={null}
+                setWebSearchResult={() => null}
+                precedentContext=""
+                setPrecedentContext={() => undefined}
+                docContent=""
+                setDocContent={() => undefined}
+                specifics=""
+                setSpecifics={() => undefined}
+            />
+        );
+
+        expect(screen.getByText(/Ben sizin hukuk asistanınızım/)).toBeInTheDocument();
+        expect(screen.getByPlaceholderText('AI asistana bir mesaj gönder...')).toBeInTheDocument();
+        expect(window.HTMLElement.prototype.scrollIntoView).not.toHaveBeenCalled();
+    });
+
     it('renders legal_research_batch messages as decision cards', () => {
         const batchMessage = buildLegalResearchBatchMessage([
             {

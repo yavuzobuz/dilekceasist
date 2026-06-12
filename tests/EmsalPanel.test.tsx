@@ -6,6 +6,7 @@ const hookMocks = vi.hoisted(() => ({
     searchLegalDecisionsDetailed: vi.fn(),
     getLegalDocument: vi.fn(),
     compactLegalSearchQuery: vi.fn((value: string) => String(value || '').trim()),
+    buildHybridSearchVariants: vi.fn((value: string) => [String(value || '').trim()].filter(Boolean)),
     clipboardWriteText: vi.fn().mockResolvedValue(undefined),
 }));
 
@@ -14,6 +15,7 @@ vi.mock('../services/geminiService', () => ({
 }));
 
 vi.mock('../src/utils/legalSearch', () => ({
+    buildHybridSearchVariants: hookMocks.buildHybridSearchVariants,
     compactLegalSearchQuery: hookMocks.compactLegalSearchQuery,
     getLegalDocument: hookMocks.getLegalDocument,
     searchLegalDecisionsDetailed: hookMocks.searchLegalDecisionsDetailed,
@@ -121,7 +123,7 @@ describe('EmsalPanel', () => {
             expect(screen.getByText('Yargitay 3. Hukuk Dairesi Karari')).toBeInTheDocument();
         });
 
-        expect(hookMocks.analyzeDocuments).toHaveBeenCalledWith([], 'Kiraci kira bedelini odemiyor', '');
+        expect(hookMocks.analyzeDocuments).toHaveBeenCalledWith([], 'Kiraci kira bedelini odemiyor', '', [], undefined);
         expect(hookMocks.searchLegalDecisionsDetailed).toHaveBeenCalledWith(expect.objectContaining({
             documentAnalyzerResult: expect.objectContaining({
                 davaKonusu: 'borclar_kira',
@@ -135,6 +137,32 @@ describe('EmsalPanel', () => {
         );
     }, 10000);
 
+    it('uses the full pasted text for the initial long search instead of the first compact variant', async () => {
+        hookMocks.buildHybridSearchVariants.mockReturnValueOnce([
+            'ise iade',
+            'performans dusuklugu fesih objektif kriter',
+        ]);
+        render(<EmsalPanel />);
+
+        const longText = [
+            'Müvekkilin iş akdi performans düşüklüğü gerekçesiyle feshedilmiştir.',
+            'İşveren objektif kriter göstermemiş, savunma almamış ve mobbing iddiası vardır.',
+            'Aranacak çekirdek performans düşüklüğü fesih objektif kriter savunma alınmaması işe iade olmalıdır.',
+        ].join(' ');
+
+        fireEvent.change(screen.getByRole('textbox', { name: /emsal arama metni/i }), {
+            target: { value: longText },
+        });
+        fireEvent.click(screen.getByRole('button', { name: /emsal ara/i }));
+
+        await waitFor(() => {
+            expect(hookMocks.analyzeDocuments).toHaveBeenCalled();
+        });
+
+        expect(hookMocks.analyzeDocuments).toHaveBeenCalledWith([], longText, '', [], undefined);
+        expect(hookMocks.analyzeDocuments).not.toHaveBeenCalledWith([], 'ise iade', '', [], undefined);
+    }, 10000);
+
     it('uploads PDF/Word files as base64 before searching', async () => {
         render(<EmsalPanel />);
 
@@ -142,6 +170,7 @@ describe('EmsalPanel', () => {
         fireEvent.change(screen.getByLabelText(/emsal belge yükle/i), {
             target: { files: [file] },
         });
+        fireEvent.click(screen.getByRole('button', { name: /belgeyle emsal ara/i }));
 
         await waitFor(() => {
             expect(hookMocks.analyzeDocuments).toHaveBeenCalledWith([
@@ -150,7 +179,7 @@ describe('EmsalPanel', () => {
                     mimeType: 'application/pdf',
                     data: 'UERGREFUQQ==',
                 }),
-            ], '', '');
+            ], '', '', [], undefined);
         });
 
         await waitFor(() => {

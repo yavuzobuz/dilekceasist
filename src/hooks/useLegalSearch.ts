@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { analyzeDocuments } from '../../services/geminiService';
-import type { AnalysisData, UploadedFile } from '../../types';
+import { UserRole, type AnalysisData, type UploadedFile } from '../../types';
 import {
     compactLegalSearchQuery,
     getLegalDocument,
@@ -15,6 +15,8 @@ export interface UseLegalSearchParams {
     text?: string;
     documentBase64?: string;
     mimeType?: string;
+    userRole?: UserRole;
+    skipAnalysis?: boolean;
 }
 
 export type LegalSearchAnalysis = AnalysisData & {
@@ -37,6 +39,30 @@ const buildUploadedFiles = ({
 
 const getDecisionId = (decision: Partial<NormalizedLegalDecision>, fallback = ''): string =>
     String(decision.documentId || decision.id || fallback || '').trim();
+
+const normalizeRoleInferenceText = (value: unknown): string =>
+    String(value || '')
+        .toLocaleLowerCase('tr-TR')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/\u0131/g, 'i')
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+const inferUserRoleFromSearchText = (text: string): UserRole | undefined => {
+    const normalized = normalizeRoleInferenceText(text);
+    if (/\b(sanik|supheli|mudafi|mudafii)\b/.test(normalized)) return UserRole.Sanik;
+    if (
+        /\bsavunma\b/.test(normalized)
+        && /\b(ceza|tck|cmk|iddianame|mahkumiyet|beraat|uyusturucu|hirsizlik|dolandiricilik|yaralama|tehdit)\b/.test(normalized)
+    ) {
+        return UserRole.Sanik;
+    }
+    if (/\b(davaci|alacakli|musteki|sikayetci|magdur|katilan)\b/.test(normalized)) return UserRole.Davaci;
+    if (/\b(davali|borclu)\b/.test(normalized)) return UserRole.Davali;
+    return undefined;
+};
 
 const shouldFetchDocumentFromApi = (decision: Partial<NormalizedLegalDecision>, documentId: string): boolean => {
     const resolvedId = getDecisionId(decision, documentId);
@@ -63,6 +89,7 @@ export const useLegalSearch = () => {
 
         try {
             const text = String(params.text || '').trim();
+            const effectiveUserRole = params.userRole || inferUserRoleFromSearchText(text);
             const uploadedFiles = buildUploadedFiles(params);
 
             if (!text && uploadedFiles.length === 0) {
@@ -70,10 +97,16 @@ export const useLegalSearch = () => {
             }
 
             let analysisData: AnalysisData | null = null;
-            try {
-                analysisData = await analyzeDocuments(uploadedFiles, text, '');
-            } catch {
-                analysisData = null;
+            const shouldAnalyze = !params.skipAnalysis || uploadedFiles.length > 0 || !text;
+            if (shouldAnalyze) {
+                try {
+                    analysisData = await analyzeDocuments(uploadedFiles, text, '', [], effectiveUserRole);
+                } catch (analysisError) {
+                    if (uploadedFiles.length > 0 || !text) {
+                        throw analysisError;
+                    }
+                    analysisData = null;
+                }
             }
             const documentAnalyzerResult = analysisData
                 ? buildSharedDocumentAnalyzerResult(analysisData, text) as DocumentAnalyzerResult | null
@@ -98,9 +131,11 @@ export const useLegalSearch = () => {
                 source: 'all',
                 keyword,
                 rawQuery,
+                legalSearchPacket: analysisData?.legalSearchPacket || undefined,
                 documentAnalyzerResult,
                 filters: { searchArea: 'auto' },
                 searchMode: 'pro',
+                userRole: effectiveUserRole,
             });
 
             const normalizedResults = detailedResult.normalizedResults || [];

@@ -19,6 +19,7 @@ vi.mock('../src/utils/legalSearch', () => ({
 }));
 
 import { useLegalSearch } from '../src/hooks/useLegalSearch';
+import { UserRole } from '../types';
 
 const analysisPayload = {
     summary: 'Kiracinin kira bedelini odememesi nedeniyle temerrut ve tahliye tartisilmaktadir.',
@@ -94,9 +95,10 @@ describe('useLegalSearch', () => {
         });
 
         expect(searchResults).toHaveLength(1);
-        expect(hookMocks.analyzeDocuments).toHaveBeenCalledWith([], 'Kiraci kira bedelini odemiyor ve tahliye talep ediliyor.', '');
+        expect(hookMocks.analyzeDocuments).toHaveBeenCalledWith([], 'Kiraci kira bedelini odemiyor ve tahliye talep ediliyor.', '', [], undefined);
         expect(hookMocks.searchLegalDecisionsDetailed).toHaveBeenCalledWith(expect.objectContaining({
             source: 'all',
+            legalSearchPacket: analysisPayload.legalSearchPacket,
             documentAnalyzerResult: expect.objectContaining({
                 kaynak: 'bedesten',
                 courtTypes: ['YARGITAYKARARI'],
@@ -136,22 +138,52 @@ describe('useLegalSearch', () => {
                 mimeType: 'application/pdf',
                 data: 'JVBERi0xLjQK',
             },
-        ], '', '');
+        ], '', '', [], undefined);
         expect(firstContent).toBe('Kararin tam metni');
         expect(secondContent).toBe('Kararin tam metni');
         expect(hookMocks.getLegalDocument).toHaveBeenCalledTimes(1);
         expect(result.current.fullTextCache['doc-1']).toBe('Kararin tam metni');
     });
 
-    it('fills error state and resolves without throwing when search fails', async () => {
+    it('falls back to direct legal search when text analysis fails', async () => {
         hookMocks.analyzeDocuments.mockRejectedValueOnce(new Error('Analyzer failed'));
+        hookMocks.searchLegalDecisionsDetailed.mockResolvedValueOnce(searchResponse);
 
         const { result } = renderHook(() => useLegalSearch());
 
         let resolved: any[] = ['placeholder'];
         await act(async () => {
             resolved = await result.current.search({
-                text: 'Hatali arama',
+                text: 'Sanik ikametinde uyusturucu, fiziki takip ve kullanici tanik beyanlari var.',
+            });
+        });
+
+        await waitFor(() => {
+            expect(result.current.loading).toBe(false);
+            expect(result.current.decisions).toHaveLength(1);
+        });
+
+        expect(resolved).toHaveLength(1);
+        expect(hookMocks.searchLegalDecisionsDetailed).toHaveBeenCalledWith(expect.objectContaining({
+            source: 'all',
+            rawQuery: 'Sanik ikametinde uyusturucu, fiziki takip ve kullanici tanik beyanlari var.',
+            documentAnalyzerResult: null,
+            legalSearchPacket: undefined,
+            userRole: UserRole.Sanik,
+        }));
+        expect(result.current.error).toBeNull();
+    });
+
+    it('can skip text analysis and run direct legal search for explicit chat commands', async () => {
+        hookMocks.searchLegalDecisionsDetailed.mockResolvedValueOnce(searchResponse);
+
+        const { result } = renderHook(() => useLegalSearch());
+
+        let resolved: any[] = [];
+        await act(async () => {
+            resolved = await result.current.search({
+                text: 'Emsal karar ara: uyusturucu madde ticareti fiziki takip',
+                skipAnalysis: true,
             });
         });
 
@@ -159,8 +191,37 @@ describe('useLegalSearch', () => {
             expect(result.current.loading).toBe(false);
         });
 
-        expect(resolved).toEqual([]);
-        expect(result.current.error).toBe('Analyzer failed');
-        expect(result.current.decisions).toEqual([]);
+        expect(resolved).toHaveLength(1);
+        expect(hookMocks.analyzeDocuments).not.toHaveBeenCalled();
+        expect(hookMocks.searchLegalDecisionsDetailed).toHaveBeenCalledWith(expect.objectContaining({
+            rawQuery: 'Emsal karar ara: uyusturucu madde ticareti fiziki takip',
+            documentAnalyzerResult: null,
+            legalSearchPacket: undefined,
+        }));
+    });
+
+    it('passes explicit user role through analyzer and legal search calls', async () => {
+        hookMocks.analyzeDocuments.mockResolvedValueOnce(analysisPayload);
+        hookMocks.searchLegalDecisionsDetailed.mockResolvedValueOnce(searchResponse);
+
+        const { result } = renderHook(() => useLegalSearch());
+
+        await act(async () => {
+            await result.current.search({
+                text: 'Sanik mudafii TCK 188 savunmasi icin emsal ariyor.',
+                userRole: UserRole.Sanik,
+            });
+        });
+
+        expect(hookMocks.analyzeDocuments).toHaveBeenCalledWith(
+            [],
+            'Sanik mudafii TCK 188 savunmasi icin emsal ariyor.',
+            '',
+            [],
+            UserRole.Sanik
+        );
+        expect(hookMocks.searchLegalDecisionsDetailed).toHaveBeenCalledWith(expect.objectContaining({
+            userRole: UserRole.Sanik,
+        }));
     });
 });

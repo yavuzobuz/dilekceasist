@@ -15,9 +15,26 @@ View your app in AI Studio: https://ai.studio/apps/drive/1LfbFBy3UsZZeBhvXHMW_X7
 
 1. Install dependencies:
    `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
+2. Configure Vertex AI auth in [.env.local](.env.local):
+   `GOOGLE_PROJECT_ID=project-c08e386b-c884-4d10-bc9`
+   `GOOGLE_LOCATION=us-central1`
+   Local development uses Application Default Credentials; run `gcloud auth application-default login` outside this app when needed.
 3. Run the app:
    `npm run dev`
+
+## Vertex AI on Vercel
+
+Gemini responses are generated server-side only. Browser code must call `/api/gemini/*` with the Supabase `Authorization: Bearer <access_token>` header; it must never import `@google/genai` or define `VITE_GEMINI_*` variables.
+
+Set these as sensitive Vercel environment variables:
+
+- `GOOGLE_PROJECT_ID`
+- `GOOGLE_LOCATION`
+- `GOOGLE_GENAI_USE_VERTEXAI=true`
+- `GOOGLE_APPLICATION_CREDENTIALS_JSON` or `GOOGLE_APPLICATION_CREDENTIALS_BASE64`
+- `GEMINI_MODEL_NAME` and optional server-only `GEMINI_*_MODEL_NAME` overrides
+
+Do not add Google service account JSON, Gemini API keys, or Gemini model names with a `VITE_` prefix. Vite exposes `VITE_*` variables to the browser bundle.
 
 ## Code Quality
 

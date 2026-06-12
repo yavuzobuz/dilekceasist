@@ -73,6 +73,19 @@ describe('legal MCP helpers', () => {
         expect(compacted).not.toContain('212-318');
         expect(compacted).not.toContain('14.09.2022');
     });
+    it('keeps substantive anchors ahead of generic legal boilerplate in long fact text', () => {
+        const compacted = compactLegalSearchQuery(
+            [
+                'Davaci sirket kamu ihalesinde sozlesmeye davet edilmis, gecici teminat ve 4734 kapsaminda ihaleden yasaklama islemi tesis edilmistir.',
+                'Olay kronolojisi, taraf beyanlari, yazili belgeler, uzman raporlari ve hukuki sorunlari delil degerlendirmesini yakalamasi icin metin uzatilmistir.',
+            ].join(' ')
+        );
+
+        expect(compacted).toContain('ihaleden yasaklama');
+        expect(compacted).toContain('gecici teminat');
+        expect(compacted).not.toContain('hukuki sorunlari');
+        expect(compacted).not.toContain('delil degerlendirmesini');
+    });
     it('parses the last JSON payload from multi-line MCP SSE responses', () => {
         const parsed = __testables.parseMcpResponsePayload([
             'event: message',
@@ -139,7 +152,7 @@ describe('legal MCP helpers', () => {
         expect(rounds.map((item) => item.round)).toEqual(['core_issue', 'retrieval_concepts']);
     });
 
-    it('fills a matching chamber filter from the legal domain when plan leaves it blank', () => {
+    it('does not infer chamber filters from the legal domain', () => {
         const filters = (__testables.buildSourceSpecificFilters)({
             source: 'yargitay',
             aiSearchPlan: {
@@ -148,9 +161,9 @@ describe('legal MCP helpers', () => {
             },
         });
 
-        expect(filters).toEqual({ birimAdi: 'H9', birimAdiCandidates: ['H9', 'H22'] });
+        expect(filters).toEqual({});
     });
-    it('uses only the first chamber code when the AI plan carries multiple hints', () => {
+    it('ignores AI-provided chamber hints and leaves search semantic-only', () => {
         const filters = (__testables.buildSourceSpecificFilters)({
             source: 'yargitay',
             aiSearchPlan: {
@@ -159,9 +172,9 @@ describe('legal MCP helpers', () => {
             },
         });
 
-        expect(filters).toEqual({ birimAdi: 'H9', birimAdiCandidates: ['H9', 'H22', 'HGK'] });
+        expect(filters).toEqual({});
     });
-    it('keeps chamber candidates when source is all so Bedesten fan-out can use them', () => {
+    it('does not create chamber fan-out candidates when source is all', () => {
         const filters = (__testables.buildSourceSpecificFilters)({
             source: 'all',
             aiSearchPlan: {
@@ -170,7 +183,7 @@ describe('legal MCP helpers', () => {
             },
         });
 
-        expect(filters).toEqual({ birimAdi: 'H12', birimAdiCandidates: ['H12'] });
+        expect(filters).toEqual({});
     });
     it('opens semantic fallback for all PRO Bedesten-compatible searches after strict final stays empty', () => {
         expect((__testables.shouldAttemptSemanticFallback)({
@@ -205,6 +218,29 @@ describe('legal MCP helpers', () => {
             initialKeyword: 'itirazin iptali',
             query: 'Cari hesap alacagina dayali itirazin iptali davasinda alacagin ispat ve inkar tazminati kosullari tartisilmaktadir.',
         });
+    });
+    it('derives a compact semantic payload from structured long-text plan fields without using background noise first', () => {
+        const payload = (__testables.buildSemanticFallbackSearchPayload)({
+            activePlan: {
+                queryMode: 'long_fact',
+                primaryDomain: 'aile',
+                coreIssue: '6284 kapsaminda koruyucu tedbir ve ortak konuttan uzaklastirma',
+                retrievalConcepts: ['6284 koruyucu tedbir', 'uzaklastirma karari', 'ortak konut'],
+                supportConcepts: ['siddet tehdidi', 'aile mahkemesi'],
+                searchQuery: 'bosanma velayet nafaka 6284 uzaklastirma ortak konut',
+            },
+            activeQuery: 'Taraflar bosanma surecinde velayet ve nafaka konusunda da cekismektedir. Asil talep 6284 kapsaminda ortak konuttan uzaklastirma ve koruyucu tedbir kararidir.',
+        });
+
+        expect(payload.initialKeyword).toContain('6284');
+        expect(payload.initialKeyword).toContain('koruyucu');
+        expect(payload.initialKeyword).toContain('tedbir');
+        expect(payload.initialKeyword).not.toContain('bosanma');
+        expect(payload.initialKeyword).not.toContain('velayet');
+        expect(payload.query).toContain('6284 kapsaminda koruyucu tedbir');
+        expect(payload.query).toContain('ortak konut');
+        expect(payload.query.length).toBeLessThanOrEqual(360);
+        expect(payload.query.indexOf('6284')).toBeLessThan(payload.query.indexOf('bosanma'));
     });
     it('softens long semantic initial keywords before semantic candidate fetch', () => {
         const initialKeyword = (__testables.buildSemanticInitialKeyword)(
@@ -310,7 +346,7 @@ describe('legal MCP helpers', () => {
         });
     });
 
-    it('does not punish H2 aile results as wrong domain in locked aile searches', () => {
+    it('does not use H2 aile chamber bonus in locked aile searches', () => {
         const signals = __testables.buildQuerySignals(
             'bosanma velayet nafaka',
             'TMK 166 kapsaminda bosanma, velayet ve nafaka talepleri.',
@@ -323,19 +359,19 @@ describe('legal MCP helpers', () => {
         const item = __testables.toEmsalDecision({
             id: 'emsal-aile-1',
             yargiBirimi: 'Yargitay',
-            daire: '2. Hukuk Dairesi',
+            daire: '',
             kararOzeti: 'Bosanma davasinda velayet ve nafaka talepleri incelenmistir.',
         }, 0);
 
         const alignment = __testables.computeDomainAlignment(item, signals);
         const score = __testables.computeScore(item, signals);
 
-        expect(alignment.chamberHit).toBe(true);
+        expect(alignment.chamberHit).toBe(false);
         expect(alignment.explicitWrongDomain).toBe(false);
         expect(score).toBeGreaterThanOrEqual(24);
     });
 
-    it('gives H12 icra results a usable score in locked icra searches', () => {
+    it('gives icra content a usable score without H12 chamber bonus', () => {
         const signals = __testables.buildQuerySignals(
             'itirazin iptali icra inkar tazminati',
             'IIK 67 kapsaminda itirazin iptali ve icra inkar tazminati kosullari.',
@@ -355,7 +391,7 @@ describe('legal MCP helpers', () => {
         const alignment = __testables.computeDomainAlignment(item, signals);
         const score = __testables.computeScore(item, signals);
 
-        expect(alignment.chamberHit).toBe(true);
+        expect(alignment.chamberHit).toBe(false);
         expect(alignment.explicitWrongDomain).toBe(false);
         expect(score).toBeGreaterThanOrEqual(24);
     });
@@ -383,6 +419,55 @@ describe('legal MCP helpers', () => {
         ])).toBe(false);
     });
 
+    it('keeps unverified traceability rerank candidates unless a strict holding gate rejects them', () => {
+        const weakCandidates = [
+            {
+                title: '10. Ceza Dairesi',
+                documentId: 'doc-1',
+                selectionReason: 'MCP arama sonucu',
+                retrievalStage: 'summary',
+                relevanceScore: 100,
+            },
+        ];
+
+        expect(__testables.resolveNoVerifiedContentRerankResult({
+            areaFilteredResults: weakCandidates,
+        })).toEqual({
+            applied: false,
+            results: weakCandidates,
+            verifiedCount: 0,
+            zeroResultReason: null,
+        });
+
+        expect(__testables.resolveNoVerifiedContentRerankResult({
+            areaFilteredResults: weakCandidates,
+            rerankMap: new Map([
+                [
+                    'doc-1',
+                    {
+                        snippet: 'TCK 43 zincirleme suc tartismasi',
+                        matchHighlights: ['TCK 43'],
+                        matchedImportantConcepts: ['zincirleme suc'],
+                    },
+                ],
+            ]),
+        })).toEqual({
+            applied: true,
+            results: [
+                {
+                    ...weakCandidates[0],
+                    snippet: 'TCK 43 zincirleme suc tartismasi',
+                    ozet: 'TCK 43 zincirleme suc tartismasi',
+                    matchedKeywords: ['tck 43'],
+                    matchHighlights: ['tck 43'],
+                    matchedRequiredConcepts: ['zincirleme suc'],
+                },
+            ],
+            verifiedCount: 0,
+            zeroResultReason: null,
+        });
+    });
+
     it('returns the supported legal source list', () => {
         const payload = getLegalSources();
         expect(payload.sources.map((item) => item.id)).toEqual([
@@ -397,7 +482,7 @@ describe('legal MCP helpers', () => {
     it('maps zero-result reasons into short user messages', () => {
         expect(getLegalSearchZeroResultMessage('no_candidates')).toContain('aday karar');
         expect(getLegalSearchZeroResultMessage('summary_gate')).toContain('ozet elemesini');
-        expect(getLegalSearchZeroResultMessage('strict_gate')).toContain('son dogrulama');
+        expect(getLegalSearchZeroResultMessage('strict_gate')).toContain('hukuki cekirdegi');
         expect(getLegalSearchZeroResultMessage('semantic_fallback_empty')).toContain('yedek anlamsal arama');
     });
 
@@ -466,7 +551,7 @@ describe('legal MCP helpers', () => {
         expect(detailed.diagnostics.planDiagnostics?.transportRetryCount).toBe(2);
         expect(detailed.diagnostics.planDiagnostics?.fewShotExampleIds).toEqual(['ceza-long-uyusturucu-good']);
         expect(detailed.diagnostics.zeroResultReason).toBe('strict_gate');
-        expect(detailed.diagnostics.zeroResultMessage).toContain('son dogrulama');
+        expect(detailed.diagnostics.zeroResultMessage).toContain('hukuki cekirdegi');
     });
 });
 // @ts-nocheck

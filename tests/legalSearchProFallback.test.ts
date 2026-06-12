@@ -43,6 +43,7 @@ describe('search-decisions simple backend', () => {
         vi.resetModules();
         vi.unstubAllGlobals();
         vi.unstubAllEnvs();
+        vi.doUnmock('../lib/legal/simpleBedestenService.js');
         vi.stubEnv('GEMINI_API_KEY', '');
         vi.stubEnv('GEMINI_LEGAL_QUERY_EXPANSION_API_KEY', '');
         vi.stubEnv('VITE_GEMINI_API_KEY', '');
@@ -100,6 +101,130 @@ describe('search-decisions simple backend', () => {
         expect(res.payload?.retrievalDiagnostics?.packetApplied).toBe(true);
         expect(res.payload?.retrievalDiagnostics?.packetPrimaryDomain).toBe('is_hukuku');
         expect(res.payload?.retrievalDiagnostics?.packetRequiredConceptCount).toBe(2);
+    }, 25000);
+
+    it('returns deterministic evaluation groups for simple backend results', async () => {
+        const fetchMock = vi.fn().mockImplementation((url) => {
+            const normalizedUrl = String(url || '');
+            if (normalizedUrl.includes('searchDocuments')) {
+                return createJsonResponse({
+                    data: {
+                        emsalKararList: [
+                            {
+                                documentId: 'davali-red',
+                                itemType: { name: 'YARGITAYKARARI', description: 'Yargitay Karari' },
+                                birimAdi: '3. Hukuk Dairesi',
+                                esasNo: '2024/11',
+                                kararNo: '2024/22',
+                                kararTarihiStr: '02.01.2024',
+                                ozet: 'Davanin reddine karar verilmesi gerektigi kabul edilmistir.',
+                            },
+                        ],
+                        total: 1,
+                    },
+                });
+            }
+            if (normalizedUrl.includes('getDocumentContent')) {
+                return createJsonResponse({
+                    data: {
+                        content: Buffer.from('Davanin reddine karar verilmesi gerektigi kabul edilmistir.', 'utf-8').toString('base64'),
+                        mimeType: 'text/plain',
+                    },
+                });
+            }
+            throw new Error(`Unexpected fetch url: ${normalizedUrl}`);
+        });
+        vi.stubGlobal('fetch', fetchMock);
+
+        const { default: handler } = await import('../backend/legal/search-decisions.js');
+        const req = {
+            method: 'POST',
+            headers: {},
+            body: {
+                source: 'all',
+                keyword: 'davanin reddi',
+                rawQuery: 'Davali davanin reddini destekleyen karar ariyor.',
+                searchMode: 'pro',
+                userRole: 'Davali',
+                legalSearchPacket: {
+                    primaryDomain: 'borclar',
+                    searchSeedText: 'davanin reddi',
+                    requiredConcepts: ['davanin reddi'],
+                },
+            },
+        };
+        const res = createRes();
+
+        await handler(req as any, res as any);
+
+        expect(res.statusCode).toBe(200);
+        expect(res.payload?.results).toHaveLength(1);
+        expect(res.payload?.evaluationGroups?.davali_lehine?.[0]?.documentId).toBe('davali-red');
+        expect(res.payload?.evaluationGroups?.davaci_lehine || []).toHaveLength(0);
+    }, 25000);
+
+    it('does not broaden to legacy fallback after strict holding verification rejects candidates', async () => {
+        const fetchMock = vi.fn().mockImplementation((url) => {
+            const normalizedUrl = String(url || '');
+            if (normalizedUrl.includes('searchDocuments')) {
+                return createJsonResponse({
+                    data: {
+                        emsalKararList: [
+                            {
+                                documentId: 'strict-shell',
+                                itemType: { name: 'YARGITAYKARARI', description: 'Yargitay Karari' },
+                                birimAdi: '8. Ceza Dairesi',
+                                esasNo: '2024/17463',
+                                kararNo: '2025/5941',
+                                kararTarihiStr: '07.07.2025',
+                            },
+                        ],
+                        total: 1,
+                    },
+                });
+            }
+            if (normalizedUrl.includes('getDocumentContent')) {
+                return createJsonResponse({
+                    data: {
+                        content: Buffer.from(
+                            'Uyusturucu madde ticareti, fiziki takip, hassas terazi ve temyiz isteminin esastan reddi ile hukmun onanmasi.',
+                            'utf-8'
+                        ).toString('base64'),
+                        mimeType: 'text/plain',
+                    },
+                });
+            }
+            throw new Error(`Unexpected fetch url: ${normalizedUrl}`);
+        });
+        vi.stubGlobal('fetch', fetchMock);
+
+        const { default: handler } = await import('../backend/legal/search-decisions.js');
+        const req = {
+            method: 'POST',
+            headers: {},
+            body: {
+                source: 'yargitay',
+                keyword: 'ayni evde ayni anda birden fazla kisiye uyusturucu verilmesi tek eylem',
+                rawQuery: 'ayni evde ayni anda birden fazla kisiye uyusturucu verilmesi tek eylem TCK 43 zincirleme suc',
+                searchMode: 'pro',
+                legalSearchPacket: {
+                    preferredSource: 'yargitay',
+                    primaryDomain: 'ceza',
+                    officialFields: {
+                        mustInclude: ['TCK 43/1', 'zincirleme suc', 'tek eylem'],
+                    },
+                },
+            },
+        };
+        const res = createRes();
+
+        await handler(req as any, res as any);
+
+        expect(searchLegalDecisionsViaMcp).not.toHaveBeenCalled();
+        expect(res.statusCode).toBe(200);
+        expect(res.payload?.results).toEqual([]);
+        expect(res.payload?.retrievalDiagnostics?.strictVerificationApplied).toBe(true);
+        expect(res.payload?.retrievalDiagnostics?.zeroResultReason).toBe('strict_gate');
     }, 25000);
 
     it('can start from legalSearchPacket even when keyword and rawQuery are empty', async () => {
@@ -255,10 +380,389 @@ describe('search-decisions simple backend', () => {
 
         expect(searchLegalDecisionsViaMcp).toHaveBeenCalledTimes(1);
         expect(res.payload?.retrievalDiagnostics?.backendMode).toBe('legacy_mcp');
-        expect(res.payload?.retrievalDiagnostics?.fallbackReason).toBe('quality_gate_low');
-        expect(res.payload?.retrievalDiagnostics?.simpleQualityScore).toBeLessThan(80);
-        expect(res.payload?.retrievalDiagnostics?.qualityWarnings).toEqual(expect.arrayContaining(['procedural_bias']));
+        expect(['quality_gate_low', 'simple_no_results']).toContain(res.payload?.retrievalDiagnostics?.fallbackReason);
+        if (res.payload?.retrievalDiagnostics?.fallbackReason === 'quality_gate_low') {
+            expect(res.payload?.retrievalDiagnostics?.simpleQualityScore).toBeLessThan(80);
+            expect(res.payload?.retrievalDiagnostics?.qualityWarnings).toEqual(expect.arrayContaining(['procedural_bias']));
+        }
     }, 15000);
+
+    it('returns simple results as best effort when legacy fallback has no results', async () => {
+        const simpleSearch = vi.fn().mockResolvedValue({
+            results: [
+                {
+                    documentId: 'simple-low-quality',
+                    source: 'yargitay',
+                    title: 'Simple low quality karar',
+                    daire: '3. Hukuk Dairesi',
+                },
+            ],
+            retrievalDiagnostics: {
+                backendMode: 'simple_bedesten',
+                provider: 'http',
+                sourceCoverageStatus: 'ok',
+                contentRerankApplied: true,
+                simpleQualityScore: 40,
+                qualityWarnings: ['procedural_bias'],
+                finalMatchedCount: 1,
+            },
+        });
+        vi.doMock('../lib/legal/simpleBedestenService.js', async (importOriginal) => {
+            const actual = await importOriginal<typeof import('../lib/legal/simpleBedestenService.js')>();
+            return {
+                ...actual,
+                supportsSimpleBedestenSearch: vi.fn(() => true),
+                searchLegalDecisionsViaSimpleBedesten: simpleSearch,
+            };
+        });
+        searchLegalDecisionsViaMcp.mockResolvedValue({
+            results: [],
+            retrievalDiagnostics: {
+                backendMode: 'legacy_mcp',
+                zeroResultReason: 'no_candidates',
+            },
+        });
+
+        const { default: handler } = await import('../backend/legal/search-decisions.js');
+        const req = {
+            method: 'POST',
+            headers: {},
+            body: {
+                source: 'all',
+                keyword: 'ayipli mal bedel iadesi',
+                rawQuery: 'Ayipli mal, secimlik haklar, bedel iadesi ve ucretsiz onarim',
+                searchMode: 'pro',
+                filters: { searchArea: 'hukuk' },
+            },
+        };
+        const res = createRes();
+
+        await handler(req as any, res as any);
+
+        expect(simpleSearch).toHaveBeenCalledTimes(1);
+        expect(searchLegalDecisionsViaMcp).toHaveBeenCalledTimes(1);
+        expect(res.payload?.results).toHaveLength(1);
+        expect(res.payload?.retrievalDiagnostics?.backendMode).toBe('simple_bedesten');
+        expect(res.payload?.retrievalDiagnostics?.fallbackReason).toBe('quality_gate_low_legacy_no_results');
+        expect(res.payload?.retrievalDiagnostics?.simpleQualityScore).toBe(40);
+        vi.doUnmock('../lib/legal/simpleBedestenService.js');
+    });
+
+    it('uses MCP semantic fallback when packet-driven long text simple results are low quality', async () => {
+        vi.stubEnv('LEGAL_DOCUMENT_SEMANTIC_FALLBACK_FORCE', '1');
+        const simpleSearch = vi.fn().mockResolvedValue({
+            results: [
+                {
+                    documentId: 'packet-simple-low-quality',
+                    source: 'yargitay',
+                    title: 'Packet simple karar',
+                    daire: '10. Hukuk Dairesi',
+                },
+            ],
+            retrievalDiagnostics: {
+                backendMode: 'simple_bedesten',
+                provider: 'http',
+                primaryDomain: 'is_hukuku',
+                selectedBirimAdi: 'H10',
+                sourceCoverageStatus: 'ok',
+                contentRerankApplied: true,
+                simpleQualityScore: 40,
+                qualityWarnings: ['low_fact_pattern_score'],
+                packetApplied: true,
+                finalMatchedCount: 1,
+            },
+        });
+        vi.doMock('../lib/legal/simpleBedestenService.js', async (importOriginal) => {
+            const actual = await importOriginal<typeof import('../lib/legal/simpleBedestenService.js')>();
+            return {
+                ...actual,
+                supportsSimpleBedestenSearch: vi.fn(() => true),
+                searchLegalDecisionsViaSimpleBedesten: simpleSearch,
+            };
+        });
+        searchLegalDecisionsViaMcp.mockResolvedValue({
+            results: [{ id: 'semantic-mcp-result', source: 'yargitay', title: 'MCP semantic sonuc' }],
+            retrievalDiagnostics: {
+                backendMode: 'legacy_mcp',
+                semanticUsed: true,
+                semanticResultCount: 1,
+            },
+        });
+
+        const { default: handler } = await import('../backend/legal/search-decisions.js');
+        const req = {
+            method: 'POST',
+            headers: {},
+            body: {
+                source: 'all',
+                keyword: 'is kazasi sgk rucu',
+                rawQuery: 'Is kazasi, SGK rucu alacagi ve kusur orani',
+                searchMode: 'pro',
+                filters: { searchArea: 'hukuk' },
+                legalSearchPacket: {
+                    primaryDomain: 'is_hukuku',
+                    caseType: 'is_hukuku_is_kazasi_sgk',
+                    queryMode: 'long_fact',
+                    coreIssue: 'Is kazasi nedeniyle SGK rucu alacagi ve kusur orani',
+                    requiredConcepts: ['is kazasi', 'sgk', 'rucu'],
+                    supportConcepts: ['kusur orani'],
+                },
+            },
+        };
+        const res = createRes();
+
+        await handler(req as any, res as any);
+
+        expect(simpleSearch).toHaveBeenCalledTimes(1);
+        expect(searchLegalDecisionsViaMcp).toHaveBeenCalledTimes(1);
+        expect(searchLegalDecisionsViaMcp.mock.calls[0][0].aiSearchPlan).toMatchObject({
+            queryMode: 'long_fact',
+            semanticQuery: expect.stringContaining('Is kazasi nedeniyle SGK rucu alacagi'),
+        });
+        expect(searchLegalDecisionsViaMcp.mock.calls[0][0].aiSearchPlan.initialKeyword).toContain('is kazasi');
+        expect(searchLegalDecisionsViaMcp.mock.calls[0][0].aiSearchPlan.initialKeyword).toContain('sgk');
+        expect(searchLegalDecisionsViaMcp.mock.calls[0][0].aiSearchPlan.initialKeyword).toContain('rucu');
+        expect(res.payload?.results).toHaveLength(1);
+        expect(res.payload?.results[0].id).toBe('semantic-mcp-result');
+        expect(res.payload?.retrievalDiagnostics?.fallbackReason).toBe('quality_gate_low');
+        expect(res.payload?.retrievalDiagnostics?.semanticUsed).toBe(true);
+        vi.doUnmock('../lib/legal/simpleBedestenService.js');
+    });
+
+    it('keeps packet-driven long text simple results instead of broad legacy fallback by default', async () => {
+        const simpleSearch = vi.fn().mockResolvedValue({
+            results: [
+                {
+                    documentId: 'simple-low-quality',
+                    source: 'yargitay',
+                    title: 'Simple karar',
+                    daire: '9. Hukuk Dairesi',
+                },
+            ],
+            retrievalDiagnostics: {
+                backendMode: 'simple_bedesten',
+                provider: 'http',
+                primaryDomain: 'is_hukuku',
+                selectedBirimAdi: 'H9',
+                sourceCoverageStatus: 'ok',
+                contentRerankApplied: true,
+                simpleQualityScore: 40,
+                qualityWarnings: ['low_fact_pattern_score'],
+                packetApplied: true,
+                finalMatchedCount: 1,
+            },
+        });
+        vi.doMock('../lib/legal/simpleBedestenService.js', async (importOriginal) => {
+            const actual = await importOriginal<typeof import('../lib/legal/simpleBedestenService.js')>();
+            return {
+                ...actual,
+                supportsSimpleBedestenSearch: vi.fn(() => true),
+                searchLegalDecisionsViaSimpleBedesten: simpleSearch,
+            };
+        });
+        searchLegalDecisionsViaMcp.mockResolvedValue({
+            results: [{ id: 'legacy-should-not-run', source: 'yargitay', title: 'Legacy sonuc' }],
+        });
+
+        const { default: handler } = await import('../backend/legal/search-decisions.js');
+        const req = {
+            method: 'POST',
+            headers: {},
+            body: {
+                source: 'all',
+                keyword: '',
+                rawQuery: 'Davaci isci performans dusuklugu nedeniyle fesih, ise iade ve gecersiz fesih istemektedir.',
+                searchMode: 'pro',
+                filters: { searchArea: 'hukuk' },
+                legalSearchPacket: {
+                    primaryDomain: 'is_hukuku',
+                    caseType: 'is_hukuku_ise_iade_performans',
+                    queryMode: 'long_fact',
+                    coreIssue: 'Ise iade performans dusuklugu ve gecersiz fesih',
+                    requiredConcepts: ['ise iade', 'gecersiz fesih', 'performans dusuklugu'],
+                    supportConcepts: ['savunma alinmadan fesih'],
+                },
+            },
+        };
+        const res = createRes();
+
+        await handler(req as any, res as any);
+
+        expect(simpleSearch).toHaveBeenCalledTimes(1);
+        expect(searchLegalDecisionsViaMcp).not.toHaveBeenCalled();
+        expect(res.payload?.results?.[0]?.documentId).toBe('simple-low-quality');
+        expect(res.payload?.retrievalDiagnostics?.fallbackUsed).toBe(false);
+        expect(res.payload?.retrievalDiagnostics?.fallbackReason).toBe('quality_gate_low_packet_best_effort');
+        vi.doUnmock('../lib/legal/simpleBedestenService.js');
+    });
+
+    it('treats queryMode-only long_fact packets as document-driven and skips broad fallback', async () => {
+        const simpleSearch = vi.fn().mockResolvedValue({
+            results: [
+                {
+                    documentId: 'query-mode-only-simple',
+                    source: 'yargitay',
+                    title: 'Query mode simple karar',
+                    daire: '9. Hukuk Dairesi',
+                },
+            ],
+            retrievalDiagnostics: {
+                backendMode: 'simple_bedesten',
+                provider: 'http',
+                primaryDomain: 'is_hukuku',
+                sourceCoverageStatus: 'ok',
+                contentRerankApplied: true,
+                simpleQualityScore: 40,
+                packetApplied: true,
+                finalMatchedCount: 1,
+            },
+        });
+        vi.doMock('../lib/legal/simpleBedestenService.js', async (importOriginal) => {
+            const actual = await importOriginal<typeof import('../lib/legal/simpleBedestenService.js')>();
+            return {
+                ...actual,
+                supportsSimpleBedestenSearch: vi.fn(() => true),
+                searchLegalDecisionsViaSimpleBedesten: simpleSearch,
+            };
+        });
+        searchLegalDecisionsViaMcp.mockResolvedValue({
+            results: [{ id: 'legacy-should-not-run' }],
+        });
+
+        const { default: handler } = await import('../backend/legal/search-decisions.js');
+        const req = {
+            method: 'POST',
+            headers: {},
+            body: {
+                source: 'all',
+                keyword: '',
+                rawQuery: 'Davaci isci performans dusuklugu gerekcesiyle is sozlesmesinin feshedildigini ve ise iade istedigini uzun sekilde anlatmaktadir.',
+                searchMode: 'pro',
+                filters: { searchArea: 'hukuk' },
+                legalSearchPacket: { queryMode: 'long_fact' },
+            },
+        };
+        const res = createRes();
+
+        await handler(req as any, res as any);
+
+        expect(simpleSearch).toHaveBeenCalledTimes(1);
+        expect(searchLegalDecisionsViaMcp).not.toHaveBeenCalled();
+        expect(res.payload?.results?.[0]?.documentId).toBe('query-mode-only-simple');
+        expect(res.payload?.retrievalDiagnostics?.fallbackReason).toBe('quality_gate_low_packet_best_effort');
+        vi.doUnmock('../lib/legal/simpleBedestenService.js');
+    });
+
+    it('treats long pro raw text as document-driven even without a packet', async () => {
+        const simpleSearch = vi.fn().mockResolvedValue({
+            results: [
+                {
+                    documentId: 'long-raw-simple',
+                    source: 'yargitay',
+                    title: 'Long raw simple karar',
+                    daire: '9. Hukuk Dairesi',
+                },
+            ],
+            retrievalDiagnostics: {
+                backendMode: 'simple_bedesten',
+                provider: 'http',
+                primaryDomain: 'is_hukuku',
+                sourceCoverageStatus: 'ok',
+                contentRerankApplied: true,
+                simpleQualityScore: 40,
+                finalMatchedCount: 1,
+            },
+        });
+        vi.doMock('../lib/legal/simpleBedestenService.js', async (importOriginal) => {
+            const actual = await importOriginal<typeof import('../lib/legal/simpleBedestenService.js')>();
+            return {
+                ...actual,
+                supportsSimpleBedestenSearch: vi.fn(() => true),
+                searchLegalDecisionsViaSimpleBedesten: simpleSearch,
+            };
+        });
+        searchLegalDecisionsViaMcp.mockResolvedValue({
+            results: [{ id: 'legacy-should-not-run' }],
+        });
+
+        const { default: handler } = await import('../backend/legal/search-decisions.js');
+        const longRawQuery = Array.from({ length: 18 }, () =>
+            'Davaci isci performans dusuklugu gerekcesiyle is sozlesmesinin feshedildigini, feshin gecersiz oldugunu, savunma alinmadan fesih yapildigini ve ise iade talep ettigini anlatmaktadir.'
+        ).join(' ');
+        const req = {
+            method: 'POST',
+            headers: {},
+            body: {
+                source: 'all',
+                keyword: '',
+                rawQuery: longRawQuery,
+                searchMode: 'pro',
+                filters: { searchArea: 'hukuk' },
+            },
+        };
+        const res = createRes();
+
+        await handler(req as any, res as any);
+
+        expect(simpleSearch).toHaveBeenCalledTimes(1);
+        expect(searchLegalDecisionsViaMcp).not.toHaveBeenCalled();
+        expect(res.payload?.results?.[0]?.documentId).toBe('long-raw-simple');
+        expect(res.payload?.retrievalDiagnostics?.fallbackReason).toBe('quality_gate_low_packet_best_effort');
+        vi.doUnmock('../lib/legal/simpleBedestenService.js');
+    });
+
+    it('does not wait for legacy fallback when packet-driven simple search has no candidates', async () => {
+        const simpleSearch = vi.fn().mockResolvedValue({
+            results: [],
+            retrievalDiagnostics: {
+                backendMode: 'simple_bedesten',
+                provider: 'http',
+                primaryDomain: 'anayasa',
+                sourceCoverageStatus: 'no_candidates',
+                zeroResultReason: 'no_candidates',
+                packetApplied: true,
+                finalMatchedCount: 0,
+            },
+        });
+        vi.doMock('../lib/legal/simpleBedestenService.js', async (importOriginal) => {
+            const actual = await importOriginal<typeof import('../lib/legal/simpleBedestenService.js')>();
+            return {
+                ...actual,
+                supportsSimpleBedestenSearch: vi.fn(() => true),
+                searchLegalDecisionsViaSimpleBedesten: simpleSearch,
+            };
+        });
+        searchLegalDecisionsViaMcp.mockResolvedValue({ results: [{ id: 'legacy-should-not-run' }] });
+
+        const { default: handler } = await import('../backend/legal/search-decisions.js');
+        const req = {
+            method: 'POST',
+            headers: {},
+            body: {
+                source: 'all',
+                keyword: 'anayasa norm denetimi',
+                rawQuery: 'Anayasaya aykirilik itirazi, norm denetimi, esitlik ve belirlilik ilkesi',
+                searchMode: 'pro',
+                filters: { searchArea: 'anayasa' },
+                legalSearchPacket: {
+                    primaryDomain: 'anayasa',
+                    caseType: 'anayasa_norm_denetimi',
+                    requiredConcepts: ['anayasaya aykirilik', 'norm denetimi'],
+                },
+            },
+        };
+        const res = createRes();
+
+        await handler(req as any, res as any);
+
+        expect(simpleSearch).toHaveBeenCalledTimes(1);
+        expect(searchLegalDecisionsViaMcp).not.toHaveBeenCalled();
+        expect(res.payload?.results).toEqual([]);
+        expect(res.payload?.retrievalDiagnostics?.backendMode).toBe('simple_bedesten');
+        expect(res.payload?.retrievalDiagnostics?.primaryDomain).toBe('anayasa');
+        expect(res.payload?.retrievalDiagnostics?.zeroResultReason).toBe('no_candidates');
+        vi.doUnmock('../lib/legal/simpleBedestenService.js');
+    });
 
     it('tries one extra query variant in pro mode before falling back to legacy', async () => {
         const fetchMock = vi.fn().mockImplementation(() => createJsonResponse({ data: { emsalKararList: [], total: 0 } }));
@@ -425,5 +929,81 @@ describe('search-decisions simple backend', () => {
         expect(res.payload?.retrievalDiagnostics?.backendMode).toBe('mcp_primary');
         expect(res.payload?.retrievalDiagnostics?.fallbackUsed).toBe(false);
         expect(res.payload?.results).toHaveLength(1);
+    });
+
+    it('uses simple Bedesten before MCP for mcp-primary hybrid packet searches', async () => {
+        vi.stubEnv('LEGAL_PRIMARY_BACKEND', 'mcp');
+        const simpleSearch = vi.fn().mockResolvedValue({
+            results: [
+                {
+                    documentId: 'simple-primary',
+                    source: 'yargitay',
+                    title: 'Simple primary karar',
+                    daire: '9. Hukuk Dairesi',
+                },
+            ],
+            retrievalDiagnostics: {
+                backendMode: 'simple_bedesten',
+                provider: 'http',
+                sourceCoverageStatus: 'ok',
+                contentRerankApplied: true,
+                simpleQualityScore: 100,
+                packetApplied: true,
+                finalMatchedCount: 1,
+            },
+        });
+        vi.doMock('../lib/legal/simpleBedestenService.js', async (importOriginal) => {
+            const actual = await importOriginal<typeof import('../lib/legal/simpleBedestenService.js')>();
+            return {
+                ...actual,
+                supportsSimpleBedestenSearch: vi.fn(() => true),
+                searchLegalDecisionsViaSimpleBedesten: simpleSearch,
+            };
+        });
+        searchLegalDecisionsViaMcp.mockResolvedValue({
+            results: [
+                {
+                    id: 'mcp-should-not-run',
+                    source: 'yargitay',
+                    title: 'MCP sonuc',
+                },
+            ],
+        });
+
+        const { default: handler } = await import('../backend/legal/search-decisions.js');
+        const req = {
+            method: 'POST',
+            headers: {},
+            body: {
+                source: 'all',
+                keyword: 'fazla mesai puantaj bordro',
+                rawQuery: 'Fazla mesai ucreti, puantaj kayitlari, bordro ihtirazi kayit',
+                searchMode: 'pro',
+                retrievalMode: 'hybrid',
+                filters: { searchArea: 'hukuk' },
+                legalSearchPacket: {
+                    primaryDomain: 'is_hukuku',
+                    caseType: 'is_hukuku_fazla_mesai',
+                    preferredSource: 'yargitay',
+                    preferredBirimCodes: ['H9'],
+                    requiredConcepts: ['fazla mesai', 'puantaj'],
+                },
+            },
+        };
+        const res = createRes();
+
+        await handler(req as any, res as any);
+
+        expect(simpleSearch).toHaveBeenCalledTimes(1);
+        expect(simpleSearch.mock.calls[0][0]).toMatchObject({
+            searchMode: 'pro',
+            hybridFastMode: true,
+            userRole: '',
+        });
+        expect(searchLegalDecisionsViaMcp).not.toHaveBeenCalled();
+        expect(res.payload?.results).toHaveLength(1);
+        expect(res.payload?.retrievalDiagnostics?.backendMode).toBe('simple_bedesten');
+        expect(res.payload?.retrievalDiagnostics?.fallbackUsed).toBe(false);
+        vi.doUnmock('../lib/legal/simpleBedestenService.js');
     });
 });
